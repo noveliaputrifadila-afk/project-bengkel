@@ -1,0 +1,90 @@
+services:
+  mysql:
+    image: mysql:8.4
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: rootpassword
+    ports: ["3306:3306"]
+    volumes:
+      - mysql_data:/var/lib/mysql
+      - ./database/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-prootpassword"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+  rabbitmq:
+    image: rabbitmq:3-management
+    restart: unless-stopped
+    environment:
+      RABBITMQ_DEFAULT_USER: bengkelku
+      RABBITMQ_DEFAULT_PASS: bengkelku123
+    ports: ["5672:5672", "15672:15672"]
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+  customer-vehicle-service:
+    build: ./customer-vehicle-service
+    restart: unless-stopped
+    environment:
+      PORT: 3001
+      DB_HOST: mysql
+      DB_USER: root
+      DB_PASSWORD: rootpassword
+      DB_NAME: customer_vehicle_db
+      JWT_SECRET: change-this-secret
+      ADMIN_EMAIL: admin@bengkelku.local
+      ADMIN_PASSWORD: Admin123!
+    depends_on:
+      mysql: {condition: service_healthy}
+  service-management-service:
+    build: ./service-management-service
+    restart: unless-stopped
+    environment:
+      PORT: 3002
+      DB_HOST: mysql
+      DB_USER: root
+      DB_PASSWORD: rootpassword
+      DB_NAME: service_management_db
+      JWT_SECRET: change-this-secret
+      CUSTOMER_SERVICE_URL: http://customer-vehicle-service:3001
+      RABBITMQ_URL: amqp://bengkelku:bengkelku123@rabbitmq:5672
+    depends_on:
+      mysql: {condition: service_healthy}
+      rabbitmq: {condition: service_healthy}
+      customer-vehicle-service: {condition: service_started}
+  notification-service:
+    build: ./notification-service
+    restart: unless-stopped
+    environment:
+      PORT: 3003
+      DB_HOST: mysql
+      DB_USER: root
+      DB_PASSWORD: rootpassword
+      DB_NAME: notification_db
+      JWT_SECRET: change-this-secret
+      RABBITMQ_URL: amqp://bengkelku:bengkelku123@rabbitmq:5672
+    depends_on:
+      mysql: {condition: service_healthy}
+      rabbitmq: {condition: service_healthy}
+  api-gateway:
+    build: ./api-gateway
+    restart: unless-stopped
+    environment:
+      PORT: 3000
+      CUSTOMER_SERVICE_URL: http://customer-vehicle-service:3001
+      MANAGEMENT_SERVICE_URL: http://service-management-service:3002
+      NOTIFICATION_SERVICE_URL: http://notification-service:3003
+    ports: ["3000:3000"]
+    depends_on: [customer-vehicle-service, service-management-service, notification-service]
+  frontend:
+    image: nginx:1.27-alpine
+    ports: ["8080:80"]
+    volumes:
+      - ./frontend:/usr/share/nginx/html:ro
+      - ./frontend/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+    depends_on: [api-gateway]
+volumes:
+  mysql_data:

@@ -1,4 +1,4 @@
-# BengkelKu — Source Code Proyek UAS Microservices
+# Servora — Source Code Proyek UAS Microservices
 
 Starter project aplikasi web bengkel motor dengan website publik, satu halaman login untuk pelanggan/admin, registrasi pelanggan, dashboard berdasarkan role, booking, pengelolaan status, dan notifikasi pelanggan.
 

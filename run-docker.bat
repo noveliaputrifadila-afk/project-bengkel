@@ -1,7 +1,7 @@
 @echo off
-title Menjalankan BengkelKu (Microservices)
+title Menjalankan Servora (Microservices)
 echo ========================================================
-echo               BENGKELKU - STARTUP SCRIPT
+echo               SERVORA - STARTUP SCRIPT
 echo ========================================================
 echo Memeriksa instalasi Docker...
 docker --version >nul 2>&1

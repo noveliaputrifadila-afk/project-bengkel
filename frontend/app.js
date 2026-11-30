@@ -2,6 +2,17 @@ const API = 'http://localhost:3000/api';
 const app = document.getElementById('app');
 const LOGO = '/assets/logo-transparent.png';
 
+const FEATURED = [
+  { name: 'Servis Ringan (Tune-Up)', desc: 'Pemeriksaan menyeluruh dan penyesuaian performa motor agar selalu prima.', price: 75000, minutes: 45, photo: 'servis-ringan' },
+  { name: 'Oli Mesin & Gardan', desc: 'Penggantian oli mesin dan gardan dengan bahan berkualitas untuk umur pakai panjang.', price: 65000, minutes: 20, photo: 'oli-mesin' },
+  { name: 'Servis Lengkap & Oli', desc: 'Perawatan menyeluruh mulai dari mesin, kelistrikan, hingga komponen penting lainnya.', price: 140000, minutes: 60, photo: 'servis-lengkap' },
+  { name: 'Servis Pengereman', desc: 'Pemeriksaan dan perawatan rem supaya pengereman tetap responsif dan aman.', price: 50000, minutes: 35, photo: 'pengereman' },
+  { name: 'Servis CVT Matic', desc: 'Perawatan transmisi CVT agar akselerasi halus dan konsumsi bahan bakar tetap efisien.', price: 95000, minutes: 30, photo: 'cvt-matic' },
+  { name: 'Overhaul / Turun Mesin', desc: 'Perbaikan menyeluruh dengan membongkar mesin untuk mengatasi kerusakan berat.', price: 450000, minutes: 360, photo: 'overhaul' },
+  { name: 'Injeksi EFI & Throttle', desc: 'Pembersihan dan kalibrasi sistem injeksi agar pembakaran lebih bersih dan stabil.', price: 85000, minutes: 35, photo: 'injeksi-efi' },
+  { name: 'Kelistrikan & Aki', desc: 'Diagnosa sistem kelistrikan, aki, dan komponen elektronik motor Anda.', price: 40000, minutes: 25, photo: 'kelistrikan' }
+];
+
 const token = () => localStorage.getItem('bk_token');
 const user = () => { try { return JSON.parse(localStorage.getItem('bk_user') || 'null'); } catch { return null; } };
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -43,7 +54,7 @@ function bookingHref() {
 }
 
 function brandMark(light = false) {
-  return `<a class="brand ${light ? 'brand-light' : ''}" href="/"><img class="brand-logo" src="${LOGO}" alt="Logo BengkelKu"><span>Bengkel<span class="brand-accent">Ku</span></span></a>`;
+  return `<a class="brand ${light ? 'brand-light' : ''}" href="/"><img class="brand-logo" src="${LOGO}" alt="Logo Servora"><span>Serv<span class="brand-accent">ora</span></span></a>`;
 }
 
 function header() {
@@ -70,15 +81,14 @@ function footer() {
         <p>Lebih dari sekadar bengkel — kami mitra perjalanan Anda. Booking mudah, status jelas, dan servis yang bisa diandalkan.</p>
         <div class="footer-contact">
           <span>${icon('pin')} Jl. Raya Perbaikan No. 12, Indonesia</span>
-          <span>${icon('phone')} (021) 000-1234</span>
-          <span>${icon('mail')} halo@bengkelku.id</span>
+          <span>${icon('mail')} halo@servora.id</span>
         </div>
       </div>
       <div class="footer-col"><h4>Layanan</h4><a href="/#services">Servis Rutin</a><a href="/#services">Ganti Oli</a><a href="/#services">Tune Up</a><a href="/#services">Cek Rem</a></div>
       <div class="footer-col"><h4>Perusahaan</h4><a href="/#about">Tentang Kami</a><a href="/#why">Keunggulan</a><a href="/#testimonials">Testimoni</a><a href="/#faq">FAQ</a></div>
       <div class="footer-col"><h4>Bantuan</h4><a href="/login">Akun Saya</a><a href="/register">Daftar Pelanggan</a><a href="/#faq">Pusat Bantuan</a><a href="/#contact">Hubungi Kami</a></div>
     </div>
-    <div class="footer-bottom"><span>© ${new Date().getFullYear()} BengkelKu. Seluruh hak dilindungi.</span><span>Demo proyek UAS Microservices Architecture.</span></div>
+    <div class="footer-bottom"><span>© ${new Date().getFullYear()} Servora. Seluruh hak dilindungi.</span><span>Demo proyek UAS Microservices Architecture.</span></div>
   </div></footer>`;
 }
 
@@ -101,6 +111,32 @@ function guard(role) {
   return true;
 }
 
+function bindFeaturedCarousel() {
+  const viewport = document.getElementById('featured-viewport');
+  if (!viewport) return;
+  const prev = document.getElementById('featured-prev');
+  const next = document.getElementById('featured-next');
+  const step = () => {
+    const card = viewport.querySelector('.feature-card');
+    const gap = parseFloat(getComputedStyle(document.getElementById('featured-track')).columnGap) || 20;
+    return card ? card.getBoundingClientRect().width + gap : 320;
+  };
+  const update = () => {
+    prev.disabled = viewport.scrollLeft <= 2;
+    next.disabled = viewport.scrollLeft + viewport.clientWidth >= viewport.scrollWidth - 2;
+  };
+  const move = dir => {
+    const max = Math.max(0, viewport.scrollWidth - viewport.clientWidth);
+    viewport.scrollLeft = Math.max(0, Math.min(max, viewport.scrollLeft + dir * step()));
+    update();
+  };
+  prev.addEventListener('click', () => move(-1));
+  next.addEventListener('click', () => move(1));
+  viewport.addEventListener('scroll', update, { passive: true });
+  window.addEventListener('resize', update);
+  update();
+}
+
 async function home() {
   const next = new URLSearchParams(location.search).get('next');
   if (next) sessionStorage.setItem('bk_next', next);
@@ -109,7 +145,7 @@ async function home() {
       <div class="hero-glow"></div>
       <div class="container hero-grid">
         <div class="hero-copy">
-          <span class="badge badge-light">${icon('spark')} BENGKEL MOTOR UMUM</span>
+          <span class="badge badge-light">${icon('spark')} SELAMAT DATANG DI SERVORA</span>
           <h1>Kami tidak hanya servis motor — <em>kami rawat setiap perjalanan Anda.</em></h1>
           <p class="lead">Lihat layanan bengkel, ketahui estimasi biaya, dan ajukan booking servis dengan mudah. Semua status pengerjaan bisa Anda pantau dari satu dashboard.</p>
           <div class="actions">
@@ -125,7 +161,7 @@ async function home() {
         <div class="hero-visual">
           <div class="visual-card">
             <div class="visual-ring"></div>
-            <img src="${LOGO}" alt="Logo BengkelKu" class="visual-logo">
+            <img src="${LOGO}" alt="Logo Servora" class="visual-logo">
             <div class="float-card float-top">${icon('check')}<div><strong>Servis selesai</strong><small>Motor siap diambil</small></div></div>
             <div class="float-card float-bottom">${icon('bell')}<div><strong>Status diperbarui</strong><small>Notifikasi real-time</small></div></div>
           </div>
@@ -141,22 +177,64 @@ async function home() {
       </div>
     </section>
 
-    <section class="section section-light" id="services">
-      <div class="container">
-        <div class="section-head">
-          <span class="badge">KATALOG LAYANAN</span>
-          <h2>Layanan populer BengkelKu</h2>
-          <p>Pilihan servis terbaik untuk menjaga performa motor Anda. Harga dan estimasi waktu tersedia transparan.</p>
+    <section class="section" id="about">
+      <div class="container about-grid welcome-grid">
+        <div class="about-visual"><div class="about-frame"><img src="${LOGO}" alt="Logo Servora"><span>Spesialis perawatan & tuning motor</span></div></div>
+        <div class="about-copy">
+          <span class="badge">TENTANG SERVORA</span>
+          <h2>Servora — spesialis perawatan & tuning motor.</h2>
+          <p class="lead">Servora adalah pusat layanan perawatan motor modern yang berdedikasi menjaga performa dan keandalan sepeda motor Anda. Kami mengerti bahwa motor kesayangan Anda membutuhkan ketelitian tinggi, suku cadang original, dan transparansi pengerjaan.</p>
+          <p>Didukung oleh peralatan diagnostic scanner injeksi EFI terkini, toolkit khusus CVT matic, dan teknisi bersertifikasi, kami menjamin pengalaman servis yang bebas repot, tanpa antre panjang, serta dilengkapi monitoring status pengerjaan real-time.</p>
+          <a class="btn btn-primary" href="#services">Pelajari Layanan Kami ${icon('arrow')}</a>
         </div>
-        <div class="cards" id="services-list"><div class="empty">Memuat katalog...</div></div>
-        <div class="section-foot"><a class="btn btn-outline" href="${bookingHref()}" data-book>Lihat Semua Layanan ${icon('arrow')}</a></div>
+      </div>
+    </section>
+
+    <section class="section section-light featured-section" id="services">
+      <div class="container">
+        <div class="section-head featured-head">
+          <div><span class="badge">LAYANAN UNGGULAN</span><h2>Pilihan terbaik untuk motor Anda</h2><p>Layanan yang paling sering dibooking pelanggan. Geser untuk melihat lebih banyak.</p></div>
+          <div class="carousel-nav"><button class="carousel-btn" id="featured-prev" aria-label="Layanan sebelumnya">${icon('arrow')}</button><button class="carousel-btn" id="featured-next" aria-label="Layanan berikutnya">${icon('arrow')}</button></div>
+        </div>
+        <div class="featured-viewport" id="featured-viewport"><div class="featured-track" id="featured-track">
+          ${FEATURED.map(f => `<article class="feature-card">
+            <div class="feature-photo"><img src="/assets/services/${f.photo}.jpg" alt="${esc(f.name)}" loading="lazy"><span class="feature-tag">UNGULAN</span></div>
+            <div class="feature-body"><h3>${esc(f.name)}</h3><p>${esc(f.desc)}</p>
+              <div class="feature-meta"><span>${icon('clock')} ${f.minutes} menit</span><strong>${money(f.price)}</strong></div>
+              <a class="feature-link" href="${bookingHref()}" data-book>Booking layanan ${icon('arrow')}</a>
+            </div>
+          </article>`).join('')}
+        </div></div>
+      </div>
+    </section>
+
+    <section class="section section-light location-section" id="location">
+      <div class="container">
+        <div class="section-head location-head">
+          <span class="badge">LOKASI & JAM OPERASIONAL</span>
+          <h2>Temukan workshop resmi Servora</h2>
+          <p>Datang langsung atau booking terlebih dahulu. Kami siap melayani Anda setiap hari.</p>
+        </div>
+        <div class="location-grid">
+          <div class="location-info">
+            <article class="info-card">${icon('pin')}<div><h3>ALAMAT WORKSHOP</h3><p>Jl. Pemuda No. 45, Kebayoran Baru, Jakarta Selatan, DKI Jakarta 12120</p></div></article>
+            <article class="info-card">${icon('clock')}<div><h3>JAM LAYANAN</h3><p>Senin – Minggu: 08.00–17.00 WIB <span class="muted">(Tanpa Libur)</span></p></div></article>
+            <article class="info-card">${icon('phone')}<div><h3>KONTAK SERVIS</h3><p>WhatsApp / call: 0812-3456-7890<br><span class="muted">Email: halo@servora.id</span></p></div></article>
+            <a class="btn btn-primary btn-lg" href="${bookingHref()}" data-book>Booking Jadwal Servis Sekarang ${icon('arrow')}</a>
+          </div>
+          <div class="location-map">
+            <div class="map-grid"></div>
+            <div class="map-marker">${icon('pin')}</div>
+            <div class="map-card"><span>LOKASI RESMI</span><strong>Servora Central Workshop</strong><small>Jakarta Selatan, DKI Jakarta</small></div>
+          </div>
+        </div>
       </div>
     </section>
 
     <section class="section" id="why">
       <div class="container why-grid">
         <div class="why-copy">
-          <span class="badge">KENAPA BENGKELKU</span>
+          <span class="badge">KENAPA SERVORA</span>
           <h2>Lebih dari sekadar bengkel — mitra perjalanan Anda.</h2>
           <p class="lead">Kami percaya servis yang baik bukan hanya soal memperbaiki motor, tetapi memberikan rasa tenang setiap kali Anda berkendara.</p>
           <a class="text-link" href="${bookingHref()}" data-book>Booking sekarang ${icon('arrow')}</a>
@@ -176,26 +254,9 @@ async function home() {
       </div>
     </section>
 
-    <section class="section" id="about">
-      <div class="container about-grid">
-        <div class="about-visual"><div class="about-frame"><img src="${LOGO}" alt="Logo BengkelKu"><span>Dipercaya ribuan pengendara</span></div></div>
-        <div class="about-copy">
-          <span class="badge">TENTANG KAMI</span>
-          <h2>Unlock your dream ride — kami bantu motor Anda selalu siap.</h2>
-          <p>Kami berkomitmen menghadirkan pengalaman servis yang sederhana, transparan, dan dapat diandalkan. Tim teknisi kami menangani setiap detail mulai dari servis rutin hingga perbaikan menyeluruh.</p>
-          <ul class="check-list">
-            <li>${icon('check')} Estimasi biaya dan durasi yang jelas di depan</li>
-            <li>${icon('check')} Teknisi berpengalaman dan terpercaya</li>
-            <li>${icon('check')} Riwayat servis tersimpan rapi di akun Anda</li>
-          </ul>
-          <div class="mini-stats"><div><strong>98%</strong><span>Kepuasan pelanggan</span></div><div><strong>4.9/5</strong><span>Rata-rata ulasan</span></div></div>
-        </div>
-      </div>
-    </section>
-
     <section class="section section-light" id="testimonials">
       <div class="container">
-        <div class="section-head"><span class="badge">TESTIMONI</span><h2>Dipercaya oleh ribuan pengendara</h2><p>Cerita mereka yang sudah merasakan layanan BengkelKu.</p></div>
+        <div class="section-head"><span class="badge">TESTIMONI</span><h2>Dipercaya oleh ribuan pengendara</h2><p>Cerita mereka yang sudah merasakan layanan Servora.</p></div>
         <div class="cards testimonials">
           <article class="card quote"><div class="stars">${icon('star').repeat(5)}</div><p>“Booking servisnya gampang banget, status pengerjaannya juga selalu dikasih tahu. Motor saya selesai tepat waktu.”</p><div class="person"><span class="avatar">RP</span><div><strong>Rangga Pratama</strong><small>Pelanggan sejak 2024</small></div></div></article>
           <article class="card quote"><div class="stars">${icon('star').repeat(5)}</div><p>“Harga transparan dari awal, teknisinya ramah dan menjelaskan setiap perbaikan dengan detail. Recommended!”</p><div class="person"><span class="avatar">DA</span><div><strong>Dewi Anggraini</strong><small>Pelanggan sejak 2025</small></div></div></article>
@@ -219,27 +280,21 @@ async function home() {
 
     <section class="cta-section" id="contact">
       <div class="container cta-card">
-        <div><span class="badge">SIAP SERVIS?</span><h2>Siap melakukan servis?</h2><p>Mulai perjalanan yang lebih tenang bersama BengkelKu.</p></div>
+        <div><span class="badge">SIAP SERVIS?</span><h2>Siap melakukan servis?</h2><p>Mulai perjalanan yang lebih tenang bersama Servora.</p></div>
         <div class="cta-actions"><a class="btn btn-white btn-lg" href="${bookingHref()}" data-book>Booking Servis ${icon('arrow')}</a><a class="btn btn-outline-light btn-lg" href="/register">Buat Akun</a></div>
       </div>
     </section>
   </main>${footer()}`;
   bindHeader();
+  bindFeaturedCarousel();
   try {
     const d = await api('/services');
     const services = d.services || [];
-    document.getElementById('services-list').innerHTML = services.map(s => `<article class="card service-card">
-      <div class="card-icon">${icon('wrench')}</div>
-      <h3>${esc(s.name)}</h3>
-      <p>${esc(s.description)}</p>
-      <div class="card-meta"><span>${icon('clock')} ${s.estimated_duration_minutes} menit</span><strong class="price">${money(s.base_price)}</strong></div>
-      <a class="btn btn-outline btn-block" href="${bookingHref()}" data-book>Booking layanan ${icon('arrow')}</a>
-    </article>`).join('') || '<div class="empty">Belum ada layanan.</div>';
     document.getElementById('search-service').innerHTML = '<option value="">Pilih layanan</option>' + services.map(s => `<option value="${s.id}">${esc(s.name)}</option>`).join('');
-    document.querySelectorAll('[data-book]').forEach(a => a.addEventListener('click', () => sessionStorage.setItem('bk_next', 'booking')));
   } catch {
-    document.getElementById('services-list').innerHTML = '<div class="empty">Katalog belum dapat dimuat. Pastikan backend berjalan.</div>';
+    document.getElementById('search-service').innerHTML = '<option value="">Layanan belum tersedia</option>';
   }
+  document.querySelectorAll('[data-book]').forEach(a => a.addEventListener('click', () => sessionStorage.setItem('bk_next', 'booking')));
   document.getElementById('search-form').addEventListener('submit', e => {
     e.preventDefault();
     sessionStorage.setItem('bk_service', document.getElementById('search-service').value);
@@ -252,8 +307,8 @@ async function home() {
 
 function authLayout(title, subtitle, form, switchText) {
   return `${header()}<main class="auth-wrap"><div class="container auth-grid">
-    <aside class="auth-aside"><div class="auth-aside-inner"><img src="${LOGO}" alt="Logo BengkelKu"><h2>Perjalanan yang lebih tenang dimulai dari servis yang tepat.</h2><p>Booking, pantau status, dan simpan riwayat servis motor Anda dalam satu tempat.</p><div class="auth-points"><span>${icon('check')} Estimasi biaya transparan</span><span>${icon('check')} Jadwal fleksibel</span><span>${icon('check')} Notifikasi real-time</span></div></div></aside>
-    <section class="auth-card"><div class="auth-logo"><img src="${LOGO}" alt="Logo BengkelKu"><strong>BengkelKu</strong></div><h2>${title}</h2><p class="sub">${subtitle}</p>${form}<p class="auth-switch">${switchText}</p></section>
+    <aside class="auth-aside"><div class="auth-aside-inner"><img src="${LOGO}" alt="Logo Servora"><h2>Perjalanan yang lebih tenang dimulai dari servis yang tepat.</h2><p>Booking, pantau status, dan simpan riwayat servis motor Anda dalam satu tempat.</p><div class="auth-points"><span>${icon('check')} Estimasi biaya transparan</span><span>${icon('check')} Jadwal fleksibel</span><span>${icon('check')} Notifikasi real-time</span></div></div></aside>
+    <section class="auth-card"><div class="auth-logo"><img src="${LOGO}" alt="Logo Servora"><strong>Servora</strong></div><h2>${title}</h2><p class="sub">${subtitle}</p>${form}<p class="auth-switch">${switchText}</p></section>
   </div></main>${footer()}`;
 }
 
@@ -264,7 +319,7 @@ function login() {
     <div class="form-group"><label for="email">Email</label><input id="email" type="email" autocomplete="username" placeholder="nama@email.com" required></div>
     <div class="form-group"><label for="password">Password</label><input id="password" type="password" autocomplete="current-password" placeholder="Masukkan password Anda" required></div>
     <button class="btn btn-primary btn-block" type="submit">Masuk ${icon('arrow')}</button></form>`;
-  app.innerHTML = authLayout('Selamat datang kembali!', 'Masuk untuk melanjutkan ke akun BengkelKu Anda.', form, 'Belum memiliki akun? <a href="/register">Daftar Sekarang</a>');
+  app.innerHTML = authLayout('Selamat datang kembali!', 'Masuk untuk melanjutkan ke akun Servora Anda.', form, 'Belum memiliki akun? <a href="/register">Daftar Sekarang</a>');
   bindHeader();
   document.getElementById('login-form').addEventListener('submit', async e => {
     e.preventDefault();
@@ -309,7 +364,7 @@ async function customer() {
     <div class="dash-head"><div><span class="badge">AREA PELANGGAN</span><h2>Halo, ${esc(user().name || 'Pelanggan')} 👋</h2><p>Kelola kendaraan dan booking servis Anda dari sini.</p></div><a class="btn btn-primary" href="#booking">${icon('calendar')} Booking Servis</a></div>
     <div class="dash-grid">
       <aside class="sidebar">
-        <div class="sidebar-profile"><span class="avatar">${esc((user().name || 'P').slice(0, 2).toUpperCase())}</span><div><strong>${esc(user().name || 'Pelanggan')}</strong><small>${esc(user().email || 'Pelanggan BengkelKu')}</small></div></div>
+        <div class="sidebar-profile"><span class="avatar">${esc((user().name || 'P').slice(0, 2).toUpperCase())}</span><div><strong>${esc(user().name || 'Pelanggan')}</strong><small>${esc(user().email || 'Pelanggan Servora')}</small></div></div>
         ${sidebarLink('#overview', 'Ringkasan', 'spark')}${sidebarLink('#vehicles', 'Kendaraan Saya', 'bike')}${sidebarLink('#booking', 'Booking Servis', 'calendar')}${sidebarLink('#history', 'Riwayat Booking', 'clock')}${sidebarLink('#notifications', 'Notifikasi', 'bell')}
       </aside>
       <div class="stack">
@@ -374,12 +429,12 @@ async function loadCustomer() {
 async function admin() {
   if (!guard('ADMIN')) return;
   app.innerHTML = `${header()}<main class="dashboard"><div class="container">
-    <div class="dash-head"><div><span class="badge">AREA ADMIN</span><h2>Dashboard Admin</h2><p>Kelola booking dan katalog layanan BengkelKu.</p></div><button class="btn btn-outline" id="refresh">${icon('spark')} Muat ulang</button></div>
+    <div class="dash-head"><div><span class="badge">AREA ADMIN</span><h2>Dashboard Admin</h2><p>Kelola booking dan katalog layanan Servora.</p></div><button class="btn btn-outline" id="refresh">${icon('spark')} Muat ulang</button></div>
     <div class="dash-grid">
       <aside class="sidebar"><div class="sidebar-profile"><span class="avatar">AD</span><div><strong>${esc(user().name || 'Admin')}</strong><small>Administrator</small></div></div>${sidebarLink('#orders', 'Daftar Booking', 'clock')}${sidebarLink('#catalog', 'Katalog Layanan', 'wrench')}</aside>
       <div class="stack">
         <section class="panel" id="orders"><div class="panel-head"><div><h3>Daftar Booking Pelanggan</h3><p>Perbarui status pengerjaan dari sini.</p></div>${icon('clock')}</div><div id="admin-orders" class="table-wrap"></div></section>
-        <section class="panel" id="catalog"><div class="panel-head"><div><h3>Tambah Layanan</h3><p>Tambahkan layanan baru ke katalog BengkelKu.</p></div>${icon('wrench')}</div>
+        <section class="panel" id="catalog"><div class="panel-head"><div><h3>Tambah Layanan</h3><p>Tambahkan layanan baru ke katalog Servora.</p></div>${icon('wrench')}</div>
           <form id="service-form" class="form-grid"><div class="form-group"><label>Nama layanan</label><input id="s-name" required></div><div class="form-group"><label>Deskripsi</label><textarea id="s-desc"></textarea></div><div class="form-group"><label>Harga</label><input id="s-price" type="number" min="0" required placeholder="0"></div><div class="form-group"><label>Durasi (menit)</label><input id="s-duration" type="number" value="60" min="1" required></div><div class="form-actions"><button class="btn btn-primary">${icon('check')} Tambah Layanan</button></div></form>
           <div id="service-msg"></div></section>
       </div>

@@ -1,6 +1,6 @@
 @echo off
-title Menghentikan BengkelKu
-echo Menghentikan seluruh container BengkelKu...
+title Menghentikan Servora
+echo Menghentikan seluruh container Servora...
 docker compose down
 echo Selesai.
 pause

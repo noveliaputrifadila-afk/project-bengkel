@@ -31,6 +31,7 @@ const ICONS = {
   phone: '<path d="M5 4h4l2 5-2.5 1.5a12 12 0 0 0 5 5L15 13l5 2v4a1 1 0 0 1-1 1A16 16 0 0 1 4 5a1 1 0 0 1 1-1Z"/>',
   mail: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/>',
   pin: '<path d="M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="3"/>',
+  clipboard: '<path d="M9 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2h-3"/><rect x="9" y="2.5" width="6" height="3.5" rx="1"/><path d="m9 13 2 2 4-4"/>',
   chevron: '<path d="m6 9 6 6 6-6"/>',
   menu: '<path d="M4 7h16M4 12h16M4 17h16"/>',
   bike: '<circle cx="5.5" cy="17.5" r="3.5"/><circle cx="18.5" cy="17.5" r="3.5"/><path d="M5.5 17.5 10 9h4l4.5 8.5M10 9 8 6h4m2 3 4-4"/>',
@@ -137,6 +138,23 @@ function bindFeaturedCarousel() {
   update();
 }
 
+function bindReveal() {
+  const items = [...document.querySelectorAll('.reveal')];
+  if (!items.length) return;
+  if (!('IntersectionObserver' in window)) {
+    items.forEach(el => el.classList.add('is-visible'));
+    return;
+  }
+  const observer = new IntersectionObserver((entries, obs) => {
+    entries.forEach(entry => {
+      if (!entry.isIntersecting) return;
+      entry.target.classList.add('is-visible');
+      obs.unobserve(entry.target);
+    });
+  }, { threshold: .12, rootMargin: '0px 0px -40px 0px' });
+  items.forEach(el => observer.observe(el));
+}
+
 async function home() {
   const next = new URLSearchParams(location.search).get('next');
   if (next) sessionStorage.setItem('bk_next', next);
@@ -205,6 +223,39 @@ async function home() {
             </div>
           </article>`).join('')}
         </div></div>
+      </div>
+    </section>
+
+    <section class="section process-section" id="proses">
+      <div class="container">
+        <div class="section-head process-head reveal">
+          <span class="badge">ALUR PELAYANAN SEVORA</span>
+          <h2>Dari Booking Hingga Motor Siap Jalan.</h2>
+          <p>Setiap proses dirancang agar Anda mendapatkan pengalaman servis yang mudah, transparan, dan terencana. Kami memastikan setiap tahap berjalan dengan jelas, sehingga Anda tahu bagaimana kendaraan Anda ditangani.</p>
+        </div>
+        <div class="process-flow">
+          <article class="process-step reveal">
+            <span class="step-icon">${icon('calendar')}</span>
+            <div class="step-heading"><span class="step-number">01</span><span class="step-dash" aria-hidden="true">—</span><h3>Booking Servis</h3></div>
+            <p class="step-copy">Pelanggan mengisi data kendaraan, memilih layanan servis, serta menentukan jadwal kunjungan melalui sistem booking Sevora.</p>
+          </article>
+          <article class="process-step reveal">
+            <span class="step-icon">${icon('clipboard')}</span>
+            <div class="step-heading"><span class="step-number">02</span><span class="step-dash" aria-hidden="true">—</span><h3>Konfirmasi &amp; Pemeriksaan</h3></div>
+            <p class="step-copy">Tim Sevora melakukan konfirmasi booking. Saat kendaraan tiba, teknisi melakukan pemeriksaan untuk mengetahui kondisi dan kebutuhan perawatan motor.</p>
+          </article>
+          <article class="process-step reveal">
+            <span class="step-icon">${icon('wrench')}</span>
+            <div class="step-heading"><span class="step-number">03</span><span class="step-dash" aria-hidden="true">—</span><h3>Proses Pengerjaan</h3></div>
+            <p class="step-copy">Teknisi melakukan pengerjaan sesuai layanan yang dipilih dan hasil pemeriksaan. Jika ditemukan kebutuhan perbaikan tambahan, pelanggan diinformasikan terlebih dahulu.</p>
+          </article>
+          <article class="process-step reveal">
+            <span class="step-icon">${icon('bell')}</span>
+            <div class="step-heading"><span class="step-number">04</span><span class="step-dash" aria-hidden="true">—</span><h3>Selesai &amp; Notifikasi</h3></div>
+            <p class="step-copy">Setelah pengerjaan selesai, status servis diperbarui dan pelanggan mendapatkan informasi bahwa kendaraan telah siap diambil.</p>
+          </article>
+        </div>
+        <div class="section-foot reveal"><a class="text-link" href="${bookingHref()}" data-book>Mulai booking servis ${icon('arrow')}</a></div>
       </div>
     </section>
 
@@ -287,6 +338,7 @@ async function home() {
   </main>${footer()}`;
   bindHeader();
   bindFeaturedCarousel();
+  bindReveal();
   try {
     const d = await api('/services');
     const services = d.services || [];

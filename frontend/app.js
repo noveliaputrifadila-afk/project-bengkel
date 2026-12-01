@@ -13,6 +13,13 @@ const FEATURED = [
   { name: 'Kelistrikan & Aki', desc: 'Diagnosa sistem kelistrikan, aki, dan komponen elektronik motor Anda.', price: 40000, minutes: 25, photo: 'kelistrikan' }
 ];
 
+const VIDEOS = [
+  { title: 'Video Teknis Workshop Servora', desc: 'Sneak peek proses pengerjaan dan pemeriksaan motor oleh teknisi Servora.', src: 'technical-videos-p1', tag: 'TEKNIS WORKSHOP' },
+  { title: 'Perbaikan Kick Starter Indian Scout', desc: 'Penanganan dan perbaikan sistem kick starter pada Indian Scout 741 oleh teknisi berpengalaman.', src: 'kick-starter-indian-scout', tag: 'KICK STARTER' },
+  { title: 'Motor Anda di Tangan yang Tepat', desc: 'Lihat langsung bagaimana teknisi Servora merawat motor Anda dengan penuh ketelitian.', src: 'pov-bike-good-hands', tag: 'POV SERVIS' },
+  { title: 'Servis Rutin Motor Modern', desc: 'General maintenance lengkap: pemeriksaan, pembersihan, dan penyesuaian komponen motor modern.', src: 'general-maintenance-modern-metric', tag: 'GENERAL MAINTENANCE' }
+];
+
 const token = () => localStorage.getItem('bk_token');
 const user = () => { try { return JSON.parse(localStorage.getItem('bk_user') || 'null'); } catch { return null; } };
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -35,7 +42,8 @@ const ICONS = {
   chevron: '<path d="m6 9 6 6 6-6"/>',
   menu: '<path d="M4 7h16M4 12h16M4 17h16"/>',
   bike: '<circle cx="5.5" cy="17.5" r="3.5"/><circle cx="18.5" cy="17.5" r="3.5"/><path d="M5.5 17.5 10 9h4l4.5 8.5M10 9 8 6h4m2 3 4-4"/>',
-  spark: '<path d="M12 2v4m0 12v4M2 12h4m12 0h4M5 5l3 3m8 8 3 3M19 5l-3 3M8 16l-3 3"/>'
+  spark: '<path d="M12 2v4m0 12v4M2 12h4m12 0h4M5 5l3 3m8 8 3 3M19 5l-3 3M8 16l-3 3"/>',
+  play: '<path d="m9 7 9 5-9 5V7Z"/>'
 };
 const icon = (name, cls = '') => `<svg class="icon ${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[name] || ''}</svg>`;
 
@@ -112,14 +120,15 @@ function guard(role) {
   return true;
 }
 
-function bindFeaturedCarousel() {
-  const viewport = document.getElementById('featured-viewport');
+function bindCarousel(viewportId, prevId, nextId, trackId, cardSelector) {
+  const viewport = document.getElementById(viewportId);
   if (!viewport) return;
-  const prev = document.getElementById('featured-prev');
-  const next = document.getElementById('featured-next');
+  const prev = document.getElementById(prevId);
+  const next = document.getElementById(nextId);
+  const track = document.getElementById(trackId);
   const step = () => {
-    const card = viewport.querySelector('.feature-card');
-    const gap = parseFloat(getComputedStyle(document.getElementById('featured-track')).columnGap) || 20;
+    const card = viewport.querySelector(cardSelector);
+    const gap = parseFloat(getComputedStyle(track).columnGap) || 20;
     return card ? card.getBoundingClientRect().width + gap : 320;
   };
   const update = () => {
@@ -135,6 +144,39 @@ function bindFeaturedCarousel() {
   next.addEventListener('click', () => move(1));
   viewport.addEventListener('scroll', update, { passive: true });
   window.addEventListener('resize', update);
+  update();
+}
+
+function bindFeaturedCarousel() {
+  bindCarousel('featured-viewport', 'featured-prev', 'featured-next', 'featured-track', '.feature-card');
+}
+
+function bindVideoCarousel() {
+  bindCarousel('video-viewport', 'video-prev', 'video-next', 'video-track', '.video-card');
+}
+
+function bindVideoAutoplay() {
+  const section = document.getElementById('videos');
+  if (!section) return;
+  const videos = [...section.querySelectorAll('video')];
+  if (!videos.length) return;
+  const viewport = document.getElementById('video-viewport');
+  // Putar otomatis video yang sedang terlihat; jeda saat section/card keluar layar.
+  const update = () => {
+    const vh = window.innerHeight;
+    const vw = window.innerWidth;
+    videos.forEach(v => {
+      const r = v.getBoundingClientRect();
+      const visible = r.bottom > vh * 0.15 && r.top < vh * 0.85 && r.right > 0 && r.left < vw;
+      if (visible) v.play().catch(() => {});
+      else v.pause();
+    });
+  };
+  window.addEventListener('scroll', update, { passive: true });
+  window.addEventListener('resize', update);
+  if (viewport) viewport.addEventListener('scroll', update, { passive: true });
+  // Fallback: beberapa browser tidak memicu event scroll saat halaman di-background.
+  window.setInterval(update, 500);
   update();
 }
 
@@ -219,7 +261,6 @@ async function home() {
             <div class="feature-photo"><img src="/assets/services/${f.photo}.jpg" alt="${esc(f.name)}" loading="lazy"><span class="feature-tag">UNGULAN</span></div>
             <div class="feature-body"><h3>${esc(f.name)}</h3><p>${esc(f.desc)}</p>
               <div class="feature-meta"><span>${icon('clock')} ${f.minutes} menit</span><strong>${money(f.price)}</strong></div>
-              <a class="feature-link" href="${bookingHref()}" data-book>Booking layanan ${icon('arrow')}</a>
             </div>
           </article>`).join('')}
         </div></div>
@@ -229,7 +270,7 @@ async function home() {
     <section class="section process-section" id="proses">
       <div class="container">
         <div class="section-head process-head reveal">
-          <span class="badge">ALUR PELAYANAN SEVORA</span>
+          <span class="badge">ALUR PELAYANAN SERVORA</span>
           <h2>Dari Booking Hingga Motor Siap Jalan.</h2>
           <p>Setiap proses dirancang agar Anda mendapatkan pengalaman servis yang mudah, transparan, dan terencana. Kami memastikan setiap tahap berjalan dengan jelas, sehingga Anda tahu bagaimana kendaraan Anda ditangani.</p>
         </div>
@@ -237,12 +278,12 @@ async function home() {
           <article class="process-step reveal">
             <span class="step-icon">${icon('calendar')}</span>
             <div class="step-heading"><span class="step-number">01</span><span class="step-dash" aria-hidden="true">—</span><h3>Booking Servis</h3></div>
-            <p class="step-copy">Pelanggan mengisi data kendaraan, memilih layanan servis, serta menentukan jadwal kunjungan melalui sistem booking Sevora.</p>
+            <p class="step-copy">Pelanggan mengisi data kendaraan, memilih layanan servis, serta menentukan jadwal kunjungan melalui sistem booking Servora.</p>
           </article>
           <article class="process-step reveal">
             <span class="step-icon">${icon('clipboard')}</span>
             <div class="step-heading"><span class="step-number">02</span><span class="step-dash" aria-hidden="true">—</span><h3>Konfirmasi &amp; Pemeriksaan</h3></div>
-            <p class="step-copy">Tim Sevora melakukan konfirmasi booking. Saat kendaraan tiba, teknisi melakukan pemeriksaan untuk mengetahui kondisi dan kebutuhan perawatan motor.</p>
+            <p class="step-copy">Tim Servora melakukan konfirmasi booking. Saat kendaraan tiba, teknisi melakukan pemeriksaan untuk mengetahui kondisi dan kebutuhan perawatan motor.</p>
           </article>
           <article class="process-step reveal">
             <span class="step-icon">${icon('wrench')}</span>
@@ -274,11 +315,29 @@ async function home() {
             <a class="btn btn-primary btn-lg" href="${bookingHref()}" data-book>Booking Jadwal Servis Sekarang ${icon('arrow')}</a>
           </div>
           <div class="location-map">
-            <div class="map-grid"></div>
-            <div class="map-marker">${icon('pin')}</div>
+            <img src="/assets/location-resmi.jpg" alt="Lokasi resmi Servora Central Workshop" loading="lazy">
             <div class="map-card"><span>LOKASI RESMI</span><strong>Servora Central Workshop</strong><small>Jakarta Selatan, DKI Jakarta</small></div>
           </div>
         </div>
+      </div>
+    </section>
+
+    <section class="section video-section" id="videos">
+      <div class="container">
+        <div class="section-head video-head">
+          <div>
+            <span class="badge">VIDEO WORKSHOP</span>
+            <h2>Dedikasi & presisi di setiap pengerjaan</h2>
+            <p>Standar kebersihan kerja, alat modern, dan ketelitian teknisi kami dalam menangani motor Anda.</p>
+          </div>
+          <div class="carousel-nav"><button class="carousel-btn" id="video-prev" aria-label="Video sebelumnya">${icon('arrow')}</button><button class="carousel-btn" id="video-next" aria-label="Video berikutnya">${icon('arrow')}</button></div>
+        </div>
+        <div class="video-viewport" id="video-viewport"><div class="video-track" id="video-track">
+          ${VIDEOS.map(v => `<article class="video-card">
+            <div class="video-thumb"><video muted loop playsinline preload="metadata" poster="/assets/videos/${v.src}-poster.jpg" aria-label="${esc(v.title)}"><source src="/assets/videos/${v.src}.mp4" type="video/mp4"></video><span class="video-tag">${esc(v.tag)}</span></div>
+            <div class="video-body"><h3>${esc(v.title)}</h3><p>${esc(v.desc)}</p></div>
+          </article>`).join('')}
+        </div></div>
       </div>
     </section>
 
@@ -338,6 +397,8 @@ async function home() {
   </main>${footer()}`;
   bindHeader();
   bindFeaturedCarousel();
+  bindVideoCarousel();
+  bindVideoAutoplay();
   bindReveal();
   try {
     const d = await api('/services');
@@ -345,27 +406,62 @@ async function home() {
     document.getElementById('search-service').innerHTML = '<option value="">Pilih layanan</option>' + services.map(s => `<option value="${s.id}">${esc(s.name)}</option>`).join('');
     const track = document.getElementById('featured-track');
     if (track && services.length) {
+      // Kartu unggulan tetap banyak; data API hanya dipakai untuk mengisi id booking.
+      const used = new Set();
+      const matchService = name => {
+        const lower = String(name || '').toLowerCase();
+        const keys = [];
+        if (lower.includes('ringan') || lower.includes('tune')) keys.push('ringan', 'tune');
+        if (lower.includes('oli')) keys.push('oli');
+        if (lower.includes('lengkap')) keys.push('lengkap');
+        if (lower.includes('rem') || lower.includes('pengereman')) keys.push('rem', 'pengereman');
+        if (lower.includes('cvt') || lower.includes('matic')) keys.push('cvt', 'matic');
+        if (lower.includes('overhaul') || lower.includes('turun')) keys.push('overhaul', 'turun');
+        if (lower.includes('injeksi') || lower.includes('efi')) keys.push('injeksi', 'efi');
+        if (lower.includes('listrik') || lower.includes('aki')) keys.push('listrik', 'aki');
+        return services.find(s => {
+          if (used.has(s.id)) return false;
+          const n = String(s.name || '').toLowerCase();
+          return keys.some(k => n.includes(k));
+        });
+      };
+      [...track.querySelectorAll('.feature-card')].forEach(card => {
+        const s = matchService(card.querySelector('h3')?.textContent);
+        if (!s) return;
+        used.add(s.id);
+      });
       const photos = ['servis-ringan', 'oli-mesin', 'servis-lengkap', 'pengereman', 'cvt-matic', 'overhaul', 'injeksi-efi', 'kelistrikan'];
       const matchPhoto = (name, idx) => {
         const lower = String(name || '').toLowerCase();
         if (lower.includes('oli')) return 'oli-mesin';
         if (lower.includes('lengkap')) return 'servis-lengkap';
-        if (lower.includes('rem')) return 'pengereman';
-        if (lower.includes('cvt')) return 'cvt-matic';
+        if (lower.includes('rem') || lower.includes('pengereman')) return 'pengereman';
+        if (lower.includes('cvt') || lower.includes('matic')) return 'cvt-matic';
         if (lower.includes('overhaul') || lower.includes('turun')) return 'overhaul';
         if (lower.includes('injeksi') || lower.includes('efi')) return 'injeksi-efi';
         if (lower.includes('listrik') || lower.includes('aki')) return 'kelistrikan';
-        if (lower.includes('ringan') || lower.includes('tune')) return 'servis-ringan';
+        if (lower.includes('tune')) return 'tune-up';
+        if (lower.includes('ringan')) return 'servis-ringan';
         return photos[idx % photos.length];
       };
-      track.innerHTML = services.map((s, idx) => `<article class="feature-card">
-        <div class="feature-photo"><img src="/assets/services/${matchPhoto(s.name, idx)}.jpg" alt="${esc(s.name)}" loading="lazy"><span class="feature-tag">UNGGULAN</span></div>
-        <div class="feature-body"><h3>${esc(s.name)}</h3><p>${esc(s.description || 'Perawatan motor profesional oleh teknisi Servora.')}</p>
-          <div class="feature-meta"><span>${icon('clock')} ${Number(s.estimated_duration_minutes || 60)} menit</span><strong>${money(s.base_price)}</strong></div>
-          <a class="feature-link" href="${bookingHref()}" data-book data-service-id="${s.id}">Booking layanan ${icon('arrow')}</a>
-        </div>
-      </article>`).join('');
-      bindFeaturedCarousel();
+      // Layanan API yang belum terwakili tetap ditampilkan sebagai kartu tambahan.
+      services.filter(s => !used.has(s.id)).forEach((s, idx) => {
+        track.insertAdjacentHTML('beforeend', `<article class="feature-card">
+          <div class="feature-photo"><img src="/assets/services/${matchPhoto(s.name, idx)}.jpg" alt="${esc(s.name)}" loading="lazy"><span class="feature-tag">UNGULAN</span></div>
+          <div class="feature-body"><h3>${esc(s.name)}</h3><p>${esc(s.description || 'Perawatan motor profesional oleh teknisi Servora.')}</p>
+            <div class="feature-meta"><span>${icon('clock')} ${Number(s.estimated_duration_minutes || 60)} menit</span><strong>${money(s.base_price)}</strong></div>
+          </div>
+        </article>`);
+      });
+
+      // Perbarui status tombol panah tanpa menambah listener ganda.
+      const viewport = document.getElementById('featured-viewport');
+      const prev = document.getElementById('featured-prev');
+      const next = document.getElementById('featured-next');
+      if (viewport && prev && next) {
+        prev.disabled = viewport.scrollLeft <= 2;
+        next.disabled = viewport.scrollLeft + viewport.clientWidth >= viewport.scrollWidth - 2;
+      }
     }
   } catch {
     document.getElementById('search-service').innerHTML = '<option value="">Layanan belum tersedia</option>';

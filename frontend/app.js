@@ -343,10 +343,37 @@ async function home() {
     const d = await api('/services');
     const services = d.services || [];
     document.getElementById('search-service').innerHTML = '<option value="">Pilih layanan</option>' + services.map(s => `<option value="${s.id}">${esc(s.name)}</option>`).join('');
+    const track = document.getElementById('featured-track');
+    if (track && services.length) {
+      const photos = ['servis-ringan', 'oli-mesin', 'servis-lengkap', 'pengereman', 'cvt-matic', 'overhaul', 'injeksi-efi', 'kelistrikan'];
+      const matchPhoto = (name, idx) => {
+        const lower = String(name || '').toLowerCase();
+        if (lower.includes('oli')) return 'oli-mesin';
+        if (lower.includes('lengkap')) return 'servis-lengkap';
+        if (lower.includes('rem')) return 'pengereman';
+        if (lower.includes('cvt')) return 'cvt-matic';
+        if (lower.includes('overhaul') || lower.includes('turun')) return 'overhaul';
+        if (lower.includes('injeksi') || lower.includes('efi')) return 'injeksi-efi';
+        if (lower.includes('listrik') || lower.includes('aki')) return 'kelistrikan';
+        if (lower.includes('ringan') || lower.includes('tune')) return 'servis-ringan';
+        return photos[idx % photos.length];
+      };
+      track.innerHTML = services.map((s, idx) => `<article class="feature-card">
+        <div class="feature-photo"><img src="/assets/services/${matchPhoto(s.name, idx)}.jpg" alt="${esc(s.name)}" loading="lazy"><span class="feature-tag">UNGGULAN</span></div>
+        <div class="feature-body"><h3>${esc(s.name)}</h3><p>${esc(s.description || 'Perawatan motor profesional oleh teknisi Servora.')}</p>
+          <div class="feature-meta"><span>${icon('clock')} ${Number(s.estimated_duration_minutes || 60)} menit</span><strong>${money(s.base_price)}</strong></div>
+          <a class="feature-link" href="${bookingHref()}" data-book data-service-id="${s.id}">Booking layanan ${icon('arrow')}</a>
+        </div>
+      </article>`).join('');
+      bindFeaturedCarousel();
+    }
   } catch {
     document.getElementById('search-service').innerHTML = '<option value="">Layanan belum tersedia</option>';
   }
-  document.querySelectorAll('[data-book]').forEach(a => a.addEventListener('click', () => sessionStorage.setItem('bk_next', 'booking')));
+  document.querySelectorAll('[data-book]').forEach(a => a.addEventListener('click', () => {
+    sessionStorage.setItem('bk_next', 'booking');
+    if (a.dataset.serviceId) sessionStorage.setItem('bk_service', a.dataset.serviceId);
+  }));
   document.getElementById('search-form').addEventListener('submit', e => {
     e.preventDefault();
     sessionStorage.setItem('bk_service', document.getElementById('search-service').value);
@@ -480,41 +507,9 @@ async function loadCustomer() {
 
 async function admin() {
   if (!guard('ADMIN')) return;
-  app.innerHTML = `${header()}<main class="dashboard"><div class="container">
-    <div class="dash-head"><div><span class="badge">AREA ADMIN</span><h2>Dashboard Admin</h2><p>Kelola booking dan katalog layanan Servora.</p></div><button class="btn btn-outline" id="refresh">${icon('spark')} Muat ulang</button></div>
-    <div class="dash-grid">
-      <aside class="sidebar"><div class="sidebar-profile"><span class="avatar">AD</span><div><strong>${esc(user().name || 'Admin')}</strong><small>Administrator</small></div></div>${sidebarLink('#orders', 'Daftar Booking', 'clock')}${sidebarLink('#catalog', 'Katalog Layanan', 'wrench')}</aside>
-      <div class="stack">
-        <section class="panel" id="orders"><div class="panel-head"><div><h3>Daftar Booking Pelanggan</h3><p>Perbarui status pengerjaan dari sini.</p></div>${icon('clock')}</div><div id="admin-orders" class="table-wrap"></div></section>
-        <section class="panel" id="catalog"><div class="panel-head"><div><h3>Tambah Layanan</h3><p>Tambahkan layanan baru ke katalog Servora.</p></div>${icon('wrench')}</div>
-          <form id="service-form" class="form-grid"><div class="form-group"><label>Nama layanan</label><input id="s-name" required></div><div class="form-group"><label>Deskripsi</label><textarea id="s-desc"></textarea></div><div class="form-group"><label>Harga</label><input id="s-price" type="number" min="0" required placeholder="0"></div><div class="form-group"><label>Durasi (menit)</label><input id="s-duration" type="number" value="60" min="1" required></div><div class="form-actions"><button class="btn btn-primary">${icon('check')} Tambah Layanan</button></div></form>
-          <div id="service-msg"></div></section>
-      </div>
-    </div>
-  </div></main>${footer()}`;
-  bindHeader();
-  await loadAdmin();
-  document.getElementById('refresh').onclick = loadAdmin;
-  document.getElementById('service-form').onsubmit = async e => {
-    e.preventDefault();
-    try {
-      await api('/services', { method: 'POST', body: JSON.stringify({ name: document.getElementById('s-name').value, description: document.getElementById('s-desc').value, basePrice: Number(document.getElementById('s-price').value), estimatedDurationMinutes: Number(document.getElementById('s-duration').value) }) });
-      message('service-msg', 'Layanan berhasil ditambahkan.', true); e.target.reset();
-    } catch (err) { message('service-msg', err.message); }
-  };
-}
-
-async function loadAdmin() {
-  const el = document.getElementById('admin-orders');
-  try {
-    const d = await api('/service-orders');
-    el.innerHTML = d.orders.length ? `<table><tr><th>Kode</th><th>Customer</th><th>Kendaraan</th><th>Layanan</th><th>Estimasi</th><th>Status</th><th>Ubah status</th></tr>${d.orders.map(x => `<tr><td><strong>${esc(x.order_code)}</strong></td><td>${x.customer_id}</td><td>${x.vehicle_id}</td><td>${esc(x.service_name)}</td><td>${money(x.estimated_cost)}</td><td><span class="status ${x.status}">${x.status}</span></td><td><select data-order="${x.id}"><option value="">Pilih</option>${(x.status === 'WAITING' ? ['IN_PROGRESS', 'CANCELLED'] : x.status === 'IN_PROGRESS' ? ['COMPLETED', 'CANCELLED'] : []).map(v => `<option>${v}</option>`).join('')}</select></td></tr>`).join('')}</table>` : '<p class="empty">Belum ada pesanan.</p>';
-    document.querySelectorAll('[data-order]').forEach(sel => sel.onchange = async () => {
-      if (!sel.value) return;
-      try { await api(`/service-orders/${sel.dataset.order}/status`, { method: 'PATCH', body: JSON.stringify({ status: sel.value }) }); await loadAdmin(); }
-      catch (e) { message('service-msg', e.message); await loadAdmin(); }
-    });
-  } catch (e) { el.innerHTML = `<div class="notice">${esc(e.message)}</div>`; }
+  if (typeof window.renderServoraAdmin === 'function') {
+    return window.renderServoraAdmin();
+  }
 }
 
 async function route() {

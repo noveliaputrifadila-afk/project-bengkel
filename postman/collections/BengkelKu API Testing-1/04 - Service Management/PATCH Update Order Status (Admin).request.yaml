@@ -1,0 +1,17 @@
+$kind: http-request
+description: Jalankan setelah Create Booking. Status WAITING diubah menjadi IN_PROGRESS.
+url: ""
+method: PATCH
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "status": "IN_PROGRESS"
+    }
+auth:
+  type: bearer
+  credentials:
+    token: "{{adminToken}}"
+order: 5000

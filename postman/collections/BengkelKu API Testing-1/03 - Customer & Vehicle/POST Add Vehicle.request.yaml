@@ -1,0 +1,28 @@
+$kind: http-request
+description: Menambahkan kendaraan. Jika nomor polisi sudah terdaftar, gunakan nomor berbeda.
+url: ""
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "plateNumber": "N 4821 QZ",
+      "brand": "Honda",
+      "model": "Vario 160",
+      "productionYear": 2024
+    }
+auth:
+  type: bearer
+  credentials:
+    token: "{{customerToken}}"
+scripts:
+  - type: afterResponse
+    code: |-
+      if (pm.response.code === 201) {
+        const data = pm.response.json();
+        if (data.vehicleId) pm.collectionVariables.set('vehicleId', data.vehicleId);
+      }
+    language: text/javascript
+order: 3000

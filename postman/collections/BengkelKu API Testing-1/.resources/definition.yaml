@@ -1,0 +1,10 @@
+$kind: collection
+name: BengkelKu API Testing
+description: Collection pengujian API project Servora/BengkelKu Microservices. Base URL default http://localhost:3000. Jalankan login untuk menyimpan JWT token otomatis. Ikuti urutan folder dan catatan tiap request.
+variables:
+  baseUrl: http://localhost:3000
+  customerToken: ""
+  adminToken: ""
+  vehicleId: "2"
+  serviceOrderId: "2"
+  notificationId: "3"

@@ -1,0 +1,19 @@
+$kind: http-request
+description: Gunakan email yang belum terdaftar. Ganti email bila sudah pernah digunakan.
+url: ""
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "name": "Nama Pelanggan Uji",
+      "email": "pelanggan.baru@example.com",
+      "password": "Test12345!",
+      "phone": "081234567890",
+      "address": "Malang"
+    }
+auth:
+  type: noauth
+order: 1000

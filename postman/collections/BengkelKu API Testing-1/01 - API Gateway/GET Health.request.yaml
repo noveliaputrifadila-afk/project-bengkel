@@ -1,0 +1,7 @@
+$kind: http-request
+description: Memeriksa API Gateway pada port 3000.
+url: ""
+method: GET
+auth:
+  type: noauth
+order: 1000

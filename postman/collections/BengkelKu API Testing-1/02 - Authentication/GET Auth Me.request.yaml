@@ -1,0 +1,9 @@
+$kind: http-request
+description: Memerlukan customerToken dari Login Customer.
+url: ""
+method: GET
+auth:
+  type: bearer
+  credentials:
+    token: "{{customerToken}}"
+order: 4000

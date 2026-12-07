@@ -294,20 +294,68 @@ app.get('/api/vehicles/me', auth, roles('CUSTOMER'), async (req, res) => {
   res.json({ vehicles: r });
 });
 
+const PLATE_REGEX = /^[A-Z]{1,2}\s?\d{1,4}\s?[A-Z]{0,3}$/;
+
+function normalizePlate(raw) {
+  return String(raw || '').toUpperCase().replace(/\s+/g, ' ').trim();
+}
+
 app.post('/api/vehicles', auth, roles('CUSTOMER'), async (req, res) => {
   try {
     const { plateNumber, brand, model = '', productionYear = null } = req.body;
-    if (!plateNumber || !brand)
+    const plate = normalizePlate(plateNumber);
+    const brandClean = String(brand || '').trim();
+    if (!plate || !brandClean)
       return res.status(400).json({ message: 'Nomor polisi dan merek wajib diisi.' });
+    if (!PLATE_REGEX.test(plate))
+      return res.status(400).json({ message: 'Format nomor polisi tidak valid. Contoh: N 1234 AB atau B 4567 XYZ.' });
     const [r] = await db.query(
       'INSERT INTO vehicles(customer_id,plate_number,brand,model,production_year) VALUES(?,?,?,?,?)',
-      [req.user.customerId, plateNumber.toUpperCase().trim(), brand, model, productionYear || null]
+      [req.user.customerId, plate, brandClean, String(model || '').trim(), productionYear || null]
     );
     res.status(201).json({ message: 'Kendaraan ditambahkan.', vehicleId: r.insertId });
   } catch (e) {
     if (e.code === 'ER_DUP_ENTRY')
       return res.status(409).json({ message: 'Nomor polisi sudah terdaftar.' });
     res.status(500).json({ message: 'Gagal menyimpan kendaraan.' });
+  }
+});
+
+app.put('/api/vehicles/:id', auth, roles('CUSTOMER'), async (req, res) => {
+  try {
+    const { plateNumber, brand, model = '', productionYear = null } = req.body;
+    const plate = normalizePlate(plateNumber);
+    const brandClean = String(brand || '').trim();
+    if (!plate || !brandClean)
+      return res.status(400).json({ message: 'Nomor polisi dan merek wajib diisi.' });
+    if (!PLATE_REGEX.test(plate))
+      return res.status(400).json({ message: 'Format nomor polisi tidak valid. Contoh: N 1234 AB atau B 4567 XYZ.' });
+    const [r] = await db.query(
+      'UPDATE vehicles SET plate_number=?,brand=?,model=?,production_year=? WHERE id=? AND customer_id=?',
+      [plate, brandClean, String(model || '').trim(), productionYear || null, req.params.id, req.user.customerId]
+    );
+    if (!r.affectedRows)
+      return res.status(404).json({ message: 'Kendaraan tidak ditemukan atau bukan milik akun Anda.' });
+    res.json({ message: 'Data kendaraan berhasil diperbarui.' });
+  } catch (e) {
+    if (e.code === 'ER_DUP_ENTRY')
+      return res.status(409).json({ message: 'Nomor polisi sudah terdaftar.' });
+    res.status(500).json({ message: 'Gagal memperbarui kendaraan.' });
+  }
+});
+
+app.delete('/api/vehicles/:id', auth, roles('CUSTOMER'), async (req, res) => {
+  try {
+    const [r] = await db.query(
+      'DELETE FROM vehicles WHERE id=? AND customer_id=?',
+      [req.params.id, req.user.customerId]
+    );
+    if (!r.affectedRows)
+      return res.status(404).json({ message: 'Kendaraan tidak ditemukan atau bukan milik akun Anda.' });
+    res.json({ message: 'Kendaraan berhasil dihapus.' });
+  } catch (e) {
+    console.error(e);
+    res.status(500).json({ message: 'Gagal menghapus kendaraan.' });
   }
 });
 

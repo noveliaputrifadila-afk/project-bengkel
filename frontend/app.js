@@ -535,70 +535,9 @@ function sidebarLink(href, label, iconName) { return `<a href="${href}">${icon(i
 
 async function customer() {
   if (!guard('CUSTOMER')) return;
-  app.innerHTML = `${header()}<main class="dashboard"><div class="container">
-    <div class="dash-head"><div><span class="badge">AREA PELANGGAN</span><h2>Halo, ${esc(user().name || 'Pelanggan')} 👋</h2><p>Kelola kendaraan dan booking servis Anda dari sini.</p></div><a class="btn btn-primary" href="#booking">${icon('calendar')} Booking Servis</a></div>
-    <div class="dash-grid">
-      <aside class="sidebar">
-        <div class="sidebar-profile"><span class="avatar">${esc((user().name || 'P').slice(0, 2).toUpperCase())}</span><div><strong>${esc(user().name || 'Pelanggan')}</strong><small>${esc(user().email || 'Pelanggan Servora')}</small></div></div>
-        ${sidebarLink('#overview', 'Ringkasan', 'spark')}${sidebarLink('#vehicles', 'Kendaraan Saya', 'bike')}${sidebarLink('#booking', 'Booking Servis', 'calendar')}${sidebarLink('#history', 'Riwayat Booking', 'clock')}${sidebarLink('#notifications', 'Notifikasi', 'bell')}
-      </aside>
-      <div class="stack">
-        <div class="stat-grid" id="overview">
-          <div class="stat"><span class="stat-icon">${icon('bike')}</span><strong id="v-count">-</strong><span>Kendaraan</span></div>
-          <div class="stat"><span class="stat-icon">${icon('calendar')}</span><strong id="o-count">-</strong><span>Total booking</span></div>
-          <div class="stat"><span class="stat-icon">${icon('bell')}</span><strong id="n-count">-</strong><span>Notifikasi belum dibaca</span></div>
-        </div>
-        <section class="panel" id="vehicles"><div class="panel-head"><div><h3>Kendaraan Saya</h3><p>Tambahkan motor yang ingin Anda servis.</p></div>${icon('bike')}</div>
-          <form id="vehicle-form" class="form-grid"><div class="form-group"><label>Nomor polisi</label><input id="plate" required placeholder="N 1234 AB"></div><div class="form-group"><label>Merek</label><input id="brand" required placeholder="Honda"></div><div class="form-group"><label>Model</label><input id="model" placeholder="Vario"></div><div class="form-group"><label>Tahun</label><input id="year" type="number" placeholder="2024"></div><div class="form-actions"><button class="btn btn-primary">${icon('check')} Tambah Kendaraan</button></div></form>
-          <div id="vehicle-msg"></div><div id="vehicle-list" class="table-wrap"></div></section>
-        <section class="panel" id="booking"><div class="panel-head"><div><h3>Booking Servis</h3><p>Pilih kendaraan dan layanan, lalu ajukan jadwal.</p></div>${icon('calendar')}</div>
-          <form id="booking-form" class="form-grid"><div class="form-group"><label>Kendaraan</label><select id="book-vehicle" required><option value="">Pilih kendaraan</option></select></div><div class="form-group"><label>Layanan</label><select id="book-service" required><option value="">Pilih layanan</option></select></div><div class="form-group"><label>Jadwal yang diajukan</label><input id="scheduled" type="datetime-local"></div><div class="form-group"><label>Keluhan</label><textarea id="complaint" placeholder="Jelaskan keluhan kendaraan"></textarea></div><div class="form-actions"><button class="btn btn-primary">${icon('arrow')} Kirim Booking</button></div></form>
-          <div id="booking-msg"></div></section>
-        <section class="panel" id="history"><div class="panel-head"><div><h3>Riwayat Booking</h3><p>Semua booking servis Anda.</p></div>${icon('clock')}</div><div id="orders-list" class="table-wrap"></div></section>
-        <section class="panel" id="notifications"><div class="panel-head"><div><h3>Notifikasi Saya</h3><p>Pembaruan status terbaru untuk Anda.</p></div>${icon('bell')}</div><div id="notifications-list"></div></section>
-      </div>
-    </div>
-  </div></main>${footer()}`;
-  bindHeader();
-  await loadCustomer();
-  document.getElementById('vehicle-form').onsubmit = async e => {
-    e.preventDefault();
-    try {
-      await api('/vehicles', { method: 'POST', body: JSON.stringify({ plateNumber: document.getElementById('plate').value, brand: document.getElementById('brand').value, model: document.getElementById('model').value, productionYear: document.getElementById('year').value || null }) });
-      e.target.reset(); await loadCustomer(); message('vehicle-msg', 'Kendaraan berhasil ditambahkan.', true);
-    } catch (err) { message('vehicle-msg', err.message); }
-  };
-  document.getElementById('booking-form').onsubmit = async e => {
-    e.preventDefault();
-    try {
-      const d = await api('/service-orders', { method: 'POST', body: JSON.stringify({ vehicleId: document.getElementById('book-vehicle').value, serviceId: document.getElementById('book-service').value, scheduledAt: document.getElementById('scheduled').value || null, complaint: document.getElementById('complaint').value }) });
-      message('booking-msg', `${d.message} Kode: ${d.order.orderCode}`, true);
-      e.target.reset(); sessionStorage.removeItem('bk_service'); sessionStorage.removeItem('bk_date'); sessionStorage.removeItem('bk_note'); await loadCustomer();
-    } catch (err) { message('booking-msg', err.message); }
-  };
-}
-
-async function loadCustomer() {
-  try {
-    const [v, s, o, n] = await Promise.all([api('/vehicles/me'), api('/services'), api('/service-orders/me'), api('/notifications/me')]);
-    document.getElementById('v-count').textContent = v.vehicles.length;
-    document.getElementById('o-count').textContent = o.orders.length;
-    document.getElementById('n-count').textContent = n.notifications.filter(x => !x.is_read).length;
-    document.getElementById('vehicle-list').innerHTML = v.vehicles.length ? `<table><tr><th>Nomor polisi</th><th>Merek</th><th>Model</th><th>Tahun</th></tr>${v.vehicles.map(x => `<tr><td><strong>${esc(x.plate_number)}</strong></td><td>${esc(x.brand)}</td><td>${esc(x.model)}</td><td>${esc(x.production_year)}</td></tr>`).join('')}</table>` : '<p class="empty">Belum ada kendaraan.</p>';
-    document.getElementById('book-vehicle').innerHTML = '<option value="">Pilih kendaraan</option>' + v.vehicles.map(x => `<option value="${x.id}">${esc(x.plate_number)} — ${esc(x.brand)} ${esc(x.model)}</option>`).join('');
-    document.getElementById('book-service').innerHTML = '<option value="">Pilih layanan</option>' + s.services.map(x => `<option value="${x.id}">${esc(x.name)} — ${money(x.base_price)}</option>`).join('');
-    const savedService = sessionStorage.getItem('bk_service');
-    if (savedService) document.getElementById('book-service').value = savedService;
-    const savedDate = sessionStorage.getItem('bk_date');
-    if (savedDate) document.getElementById('scheduled').value = savedDate + 'T09:00';
-    const savedNote = sessionStorage.getItem('bk_note');
-    if (savedNote) document.getElementById('complaint').value = savedNote;
-    document.getElementById('orders-list').innerHTML = o.orders.length ? `<table><tr><th>Kode</th><th>Layanan</th><th>Estimasi</th><th>Status</th></tr>${o.orders.map(x => `<tr><td><strong>${esc(x.order_code)}</strong></td><td>${esc(x.service_name)}</td><td>${money(x.estimated_cost)}</td><td><span class="status ${x.status}">${x.status}</span></td></tr>`).join('')}</table>` : '<p class="empty">Belum ada booking.</p>';
-    document.getElementById('notifications-list').innerHTML = n.notifications.length ? n.notifications.map(x => `<div class="notification ${x.is_read ? '' : 'unread'}"><span class="dot"></span><div class="notification-body"><strong>${esc(x.title)}</strong><p class="small">${esc(x.message)}</p><span class="small">${date(x.created_at)}</span></div>${x.is_read ? '' : `<button class="btn btn-quiet btn-sm" data-read="${x.id}">Tandai dibaca</button>`}</div>`).join('') : '<p class="empty">Belum ada notifikasi.</p>';
-    document.querySelectorAll('[data-read]').forEach(btn => btn.onclick = async () => {
-      try { await api(`/notifications/${btn.dataset.read}/read`, { method: 'PATCH' }); await loadCustomer(); } catch (err) { message('booking-msg', err.message); }
-    });
-  } catch (err) { message('booking-msg', err.message); }
+  if (typeof window.renderServoraCustomer === 'function') {
+    return window.renderServoraCustomer();
+  }
 }
 
 async function admin() {

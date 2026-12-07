@@ -11,10 +11,10 @@
   const ADM_LOGO = '/assets/logo-transparent.png';
 
   const STATUS_META = {
-    WAITING: { label: 'Menunggu', color: '#d97706' },
-    IN_PROGRESS: { label: 'Dikerjakan', color: '#4399ff' },
-    COMPLETED: { label: 'Selesai', color: '#16a34a' },
-    CANCELLED: { label: 'Dibatalkan', color: '#dc2626' }
+    WAITING: { label: 'Menunggu', color: '#e59b38' },
+    IN_PROGRESS: { label: 'Dikerjakan', color: '#4c758a' },
+    COMPLETED: { label: 'Selesai', color: '#2b9370' },
+    CANCELLED: { label: 'Dibatalkan', color: '#d46a52' }
   };
 
   const TRANSITIONS = {
@@ -43,7 +43,8 @@
     clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
     x: '<path d="M18 6 6 18M6 6l12 12"/>',
     download: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/>',
-    info: '<circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/>'
+    info: '<circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/>',
+    search: '<circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/>'
   };
 
   const ico = name =>
@@ -233,22 +234,21 @@
     const adminName = S.profile?.name || getUser()?.name || 'Admin Servora';
     const adminEmail = S.profile?.email || getUser()?.email || 'admin@servora.id';
     const initials = adminName.split(' ').map(w => w[0]).join('').slice(0, 2).toUpperCase() || 'AD';
+    const topHeading = S.tab === 'overview' ? `Welcome ${adminName} !` : activeMenu.title;
 
     root.innerHTML = `
       <div class="adm-shell ${S.collapsed ? 'is-collapsed' : ''}" id="adm-shell">
         <div class="adm-overlay" id="adm-overlay"></div>
         <aside class="adm-sidebar" aria-label="Navigasi Admin">
-          <div class="adm-brand-bar">
-            <div class="adm-brand">
-              <img src="${ADM_LOGO}" alt="Logo Servora">
-              <div class="adm-brand-text">
-                <span class="adm-brand-name">Serv<span>ora</span></span>
-                <span class="adm-brand-sub">Admin Console</span>
-              </div>
+          <div class="adm-side-profile">
+            <div class="adm-profile-ring"><span class="adm-avatar">${esc(initials)}</span></div>
+            <div class="adm-side-user-info">
+              <strong>${esc(adminName)}</strong>
+              <small>${esc(adminEmail)}</small>
             </div>
+            <span class="adm-brand-pill"><img src="${ADM_LOGO}" alt="">Servora Admin</span>
           </div>
           <nav class="adm-nav">
-            <div class="adm-nav-section">Operasional</div>
             ${MENU.map(m => `
               <button type="button" class="adm-nav-item ${S.tab === m.id ? 'active' : ''}" data-adm-tab="${m.id}" title="${esc(m.label)}">
                 ${ico(m.icon)}
@@ -257,13 +257,6 @@
               </button>`).join('')}
           </nav>
           <div class="adm-side-footer">
-            <div class="adm-side-user">
-              <span class="adm-avatar">${esc(initials)}</span>
-              <div class="adm-side-user-info">
-                <strong>${esc(adminName)}</strong>
-                <small>${esc(adminEmail)}</small>
-              </div>
-            </div>
             <button type="button" class="adm-side-logout" id="adm-logout-btn">
               ${ico('logout')} <span>Keluar</span>
             </button>
@@ -275,18 +268,20 @@
             <div class="adm-top-left">
               <button type="button" class="adm-icon-btn" id="adm-toggle-sidebar" title="Kecilkan / Perluas Sidebar" aria-label="Toggle Sidebar">${ico('menu')}</button>
               <div class="adm-page-title">
-                <h1>${esc(activeMenu.title)}</h1>
+                <h1>${esc(topHeading)}</h1>
                 <p>${esc(activeMenu.desc)}</p>
               </div>
             </div>
             <div class="adm-top-right">
+              <form class="adm-top-search" id="adm-global-search-form">
+                <input type="search" id="adm-global-search" placeholder="Cari booking / pelanggan..." value="${esc(S.bookingSearch)}">
+                <button type="submit" aria-label="Cari">${ico('search')}</button>
+              </form>
               <button type="button" class="adm-icon-btn" id="adm-top-notif" title="Notifikasi (${unreadCount} belum dibaca)">
                 ${ico('bell')}
                 ${unreadCount > 0 ? '<span class="dot-alert"></span>' : ''}
               </button>
-              <button type="button" class="adm-btn adm-btn-outline" id="adm-refresh-btn">
-                ${ico('refresh')} <span>Segarkan</span>
-              </button>
+              <button type="button" class="adm-icon-btn" id="adm-refresh-btn" title="Segarkan Data">${ico('refresh')}</button>
             </div>
           </header>
 
@@ -315,6 +310,13 @@
 
     document.getElementById('adm-overlay')?.addEventListener('click', () => {
       document.getElementById('adm-shell')?.classList.remove('mobile-open');
+    });
+
+    document.getElementById('adm-global-search-form')?.addEventListener('submit', e => {
+      e.preventDefault();
+      S.bookingSearch = document.getElementById('adm-global-search')?.value.trim() || '';
+      S.tab = 'bookings';
+      renderShell();
     });
 
     document.getElementById('adm-top-notif')?.addEventListener('click', () => {
@@ -377,7 +379,7 @@
   }
 
   function renderDonut(counts, total) {
-    const r = 62;
+    const r = 48;
     const c = 2 * Math.PI * r;
     const keys = ['WAITING', 'IN_PROGRESS', 'COMPLETED', 'CANCELLED'];
     let offset = 0;
@@ -385,16 +387,67 @@
       const val = counts[k] || 0;
       const frac = total > 0 ? val / total : 0;
       const len = frac * c;
-      const seg = `<circle cx="82" cy="82" r="${r}" fill="none" stroke="${STATUS_META[k].color}" stroke-width="20" stroke-dasharray="${len} ${c}" stroke-dashoffset="${-offset}" transform="rotate(-90 82 82)" />`;
+      const seg = `<circle cx="74" cy="74" r="${r}" fill="none" stroke="${STATUS_META[k].color}" stroke-width="34" stroke-dasharray="${len} ${c}" stroke-dashoffset="${-offset}" transform="rotate(-90 74 74)" />`;
       offset += len;
       return seg;
     }).join('');
     return `
-      <svg class="adm-donut-svg" viewBox="0 0 164 164">
-        <circle cx="82" cy="82" r="${r}" fill="none" stroke="#eef2f7" stroke-width="20" />
+      <svg class="adm-donut-svg" viewBox="0 0 148 148">
+        <circle cx="74" cy="74" r="${r}" fill="none" stroke="#dce7f0" stroke-width="34" />
         ${segs}
-        <text x="82" y="78" text-anchor="middle" font-family="Baloo 2, sans-serif" font-size="28" font-weight="800" fill="#1f2b3b">${total}</text>
-        <text x="82" y="98" text-anchor="middle" font-size="11" fill="#6f7d92">Total Booking</text>
+        <circle cx="74" cy="74" r="24" fill="#ffffff" />
+        <text x="74" y="79" text-anchor="middle" font-family="Baloo 2, sans-serif" font-size="16" font-weight="800" fill="#16303d">${total}</text>
+      </svg>`;
+  }
+
+  function renderTrendSvg(series) {
+    const w = 620, h = 195, padL = 34, padR = 22, padT = 34, padB = 30;
+    const plotW = w - padL - padR;
+    const plotH = h - padT - padB;
+    const maxVal = Math.max(1, ...series.map(s => s.count));
+    const n = series.length || 1;
+    const pts = series.map((s, idx) => {
+      const x = padL + (n === 1 ? plotW / 2 : (idx / (n - 1)) * plotW);
+      const y = padT + plotH - (s.count / maxVal) * plotH;
+      return { x, y, ...s };
+    });
+
+    let linePath = `M ${pts[0].x} ${pts[0].y}`;
+    for (let i = 1; i < pts.length; i++) {
+      const prev = pts[i - 1];
+      const cur = pts[i];
+      const cx = (prev.x + cur.x) / 2;
+      linePath += ` C ${cx} ${prev.y}, ${cx} ${cur.y}, ${cur.x} ${cur.y}`;
+    }
+    const areaPath = `${linePath} L ${pts[pts.length - 1].x} ${padT + plotH} L ${pts[0].x} ${padT + plotH} Z`;
+    const peak = pts.reduce((a, b) => (b.count > a.count ? b : a), pts[0]);
+    const yTicks = [0, Math.ceil(maxVal / 2), maxVal];
+
+    return `
+      <svg class="adm-trend-svg" viewBox="0 0 ${w} ${h}" role="img" aria-label="Grafik tren booking">
+        <defs>
+          <linearGradient id="admTrendFill" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#2b9370" stop-opacity="0.24"/>
+            <stop offset="100%" stop-color="#2b9370" stop-opacity="0.01"/>
+          </linearGradient>
+        </defs>
+        ${yTicks.map(v => {
+          const y = padT + plotH - (v / maxVal) * plotH;
+          return `<line x1="${padL}" y1="${y}" x2="${w - padR}" y2="${y}" stroke="#e7eff6" stroke-dasharray="3 3"/>
+                  <text x="${padL - 8}" y="${y + 4}" text-anchor="end" font-size="10.5" fill="#6c808e">${v}</text>`;
+        }).join('')}
+        <path d="${areaPath}" fill="url(#admTrendFill)"/>
+        <path d="${linePath}" fill="none" stroke="#2d6478" stroke-width="2.6" stroke-linecap="round"/>
+        ${pts.map(p => `
+          <circle cx="${p.x}" cy="${p.y}" r="4.2" fill="#ffffff" stroke="#1d4052" stroke-width="2.2">
+            <title>${esc(p.label)}: ${p.count} booking</title>
+          </circle>
+          <text x="${p.x}" y="${h - 8}" text-anchor="middle" font-size="11" fill="#6c808e">${esc(p.label)}</text>
+        `).join('')}
+        <g transform="translate(${Math.min(w - 110, Math.max(padL, peak.x - 42))}, ${Math.max(4, peak.y - 28)})">
+          <rect width="84" height="20" rx="6" fill="#2b9370"/>
+          <text x="42" y="13.5" text-anchor="middle" font-size="10" font-weight="700" fill="#ffffff">Puncak: ${peak.count}</text>
+        </g>
       </svg>`;
   }
 
@@ -407,139 +460,151 @@
     };
     const totalOrders = S.orders.length;
     const totalCustomers = S.customers.length;
+    const totalVehicles = S.customers.reduce((acc, c) => acc + (c.vehicles || []).length, 0);
 
     const series = buildPeriodSeries(S.chartMode);
-    const maxCount = Math.max(1, ...series.map(b => b.count));
-
     const svcFreq = {};
     for (const o of S.orders) {
       const name = o.service_name || 'Lainnya';
       svcFreq[name] = (svcFreq[name] || 0) + 1;
     }
-    const topServices = Object.entries(svcFreq).sort((a, b) => b[1] - a[1]).slice(0, 5);
+    const topServices = Object.entries(svcFreq).sort((a, b) => b[1] - a[1]).slice(0, 7);
     const maxSvc = Math.max(1, ...topServices.map(x => x[1]));
 
     const { customerMap, vehicleMap } = enrichMaps();
     const recent = S.orders.slice(0, 6).map(o => enrichOrder(o, customerMap, vehicleMap));
 
     container.innerHTML = `
-      <section class="adm-stats-grid">
-        <article class="adm-stat-card">
-          <div class="adm-stat-top"><span class="adm-stat-label">Total Booking</span><span class="adm-stat-ico">${ico('calendar')}</span></div>
-          <div class="adm-stat-val">${totalOrders}</div>
-          <span class="adm-stat-sub">Seluruh pesanan tercatat</span>
-        </article>
-        <article class="adm-stat-card">
-          <div class="adm-stat-top"><span class="adm-stat-label">Menunggu</span><span class="adm-stat-ico amber">${ico('clock')}</span></div>
-          <div class="adm-stat-val">${counts.WAITING}</div>
-          <span class="adm-stat-sub">Status WAITING</span>
-        </article>
-        <article class="adm-stat-card">
-          <div class="adm-stat-top"><span class="adm-stat-label">Dikerjakan</span><span class="adm-stat-ico">${ico('wrench')}</span></div>
-          <div class="adm-stat-val">${counts.IN_PROGRESS}</div>
-          <span class="adm-stat-sub">Status IN_PROGRESS</span>
-        </article>
-        <article class="adm-stat-card">
-          <div class="adm-stat-top"><span class="adm-stat-label">Selesai</span><span class="adm-stat-ico green">${ico('check')}</span></div>
-          <div class="adm-stat-val">${counts.COMPLETED}</div>
-          <span class="adm-stat-sub">Status COMPLETED</span>
-        </article>
-        <article class="adm-stat-card">
-          <div class="adm-stat-top"><span class="adm-stat-label">Dibatalkan</span><span class="adm-stat-ico red">${ico('x')}</span></div>
-          <div class="adm-stat-val">${counts.CANCELLED}</div>
-          <span class="adm-stat-sub">Status CANCELLED</span>
-        </article>
-        <article class="adm-stat-card">
-          <div class="adm-stat-top"><span class="adm-stat-label">Pelanggan</span><span class="adm-stat-ico slate">${ico('users')}</span></div>
-          <div class="adm-stat-val">${totalCustomers}</div>
-          <span class="adm-stat-sub">Akun terdaftar</span>
-        </article>
-      </section>
-
-      <section class="adm-grid-2">
-        <div class="adm-card">
-          <div class="adm-card-head">
-            <div>
-              <h2>Jumlah Booking Berdasarkan Periode</h2>
-              <p>Data aktual dari tabel service_orders.</p>
-            </div>
-            <div class="adm-tabs">
-              <button type="button" class="adm-tab ${S.chartMode === 'daily' ? 'active' : ''}" data-chart-mode="daily">7 Hari</button>
-              <button type="button" class="adm-tab ${S.chartMode === 'monthly' ? 'active' : ''}" data-chart-mode="monthly">6 Bulan</button>
-            </div>
-          </div>
-          <div class="adm-bar-chart">
-            ${series.map(b => {
-              const pct = Math.round((b.count / maxCount) * 145);
-              return `<div class="adm-bar-col">
-                <span class="adm-bar-count">${b.count}</span>
-                <div class="adm-bar-fill" style="height:${Math.max(4, pct)}px" title="${esc(b.label)}: ${b.count} booking"></div>
-                <span class="adm-bar-label">${esc(b.label)}</span>
-              </div>`;
-            }).join('')}
-          </div>
+      <section class="adm-overview-card">
+        <div class="adm-overview-head">
+          <h2>Over View</h2>
+          <span>Ringkasan aktual bengkel • ${S.services.filter(s => s.is_active).length} layanan aktif</span>
         </div>
-
-        <div class="adm-card">
-          <div class="adm-card-head">
-            <div>
-              <h2>Distribusi Status Booking</h2>
-              <p>Proporsi status pesanan saat ini.</p>
+        <div class="adm-stats-grid">
+          <article class="adm-stat-card tone-blue">
+            <span class="adm-stat-ico blue">${ico('calendar')}</span>
+            <div class="adm-stat-body">
+              <div class="adm-stat-val">${totalOrders}</div>
+              <span class="adm-stat-label">Total Booking</span>
             </div>
-          </div>
-          <div class="adm-donut-wrap">
-            ${renderDonut(counts, totalOrders)}
-            <div class="adm-legend">
-              ${Object.keys(STATUS_META).map(k => {
-                const pct = totalOrders ? Math.round((counts[k] / totalOrders) * 100) : 0;
-                return `<div class="adm-legend-item">
-                  <span class="adm-legend-left"><span class="adm-dot" style="background:${STATUS_META[k].color}"></span>${STATUS_META[k].label} (${k})</span>
-                  <strong>${counts[k]} (${pct}%)</strong>
-                </div>`;
-              }).join('')}
+          </article>
+          <article class="adm-stat-card tone-amber">
+            <span class="adm-stat-ico amber">${ico('clock')}</span>
+            <div class="adm-stat-body">
+              <div class="adm-stat-val">${counts.WAITING}</div>
+              <span class="adm-stat-label">Menunggu</span>
             </div>
-          </div>
+          </article>
+          <article class="adm-stat-card tone-green">
+            <span class="adm-stat-ico green">${ico('check')}</span>
+            <div class="adm-stat-body">
+              <div class="adm-stat-val">${counts.COMPLETED}</div>
+              <span class="adm-stat-label">Selesai</span>
+            </div>
+          </article>
+          <article class="adm-stat-card tone-red">
+            <span class="adm-stat-ico red">${ico('x')}</span>
+            <div class="adm-stat-body">
+              <div class="adm-stat-val">${counts.CANCELLED}</div>
+              <span class="adm-stat-label">Dibatalkan</span>
+            </div>
+          </article>
         </div>
       </section>
 
-      <section class="adm-grid-equal">
-        <div class="adm-card">
+      <section class="adm-bento-main">
+        <div class="adm-bento-left">
+          <div class="adm-bento-top-row">
+            <article class="adm-mini-stat-card">
+              <div class="adm-mini-head">
+                <h3>Pelanggan &amp; Unit</h3>
+                <button type="button" class="adm-mini-dots" id="ov-goto-cust" title="Lihat Data Pelanggan">⋮</button>
+              </div>
+              <span class="adm-stat-ico slate">${ico('users')}</span>
+              <div>
+                <div class="adm-mini-val">${totalCustomers}</div>
+                <div class="adm-mini-sub">Total Pelanggan • ${totalVehicles} motor</div>
+                <div class="adm-mini-sub" style="margin-top:4px;color:var(--adm-teal);font-weight:600">${counts.IN_PROGRESS} sedang dikerjakan</div>
+              </div>
+            </article>
+
+            <div class="adm-card">
+              <div class="adm-card-head">
+                <div>
+                  <h2>Distribusi Status</h2>
+                  <p>Proporsi status pesanan saat ini.</p>
+                </div>
+              </div>
+              <div class="adm-donut-row">
+                ${renderDonut(counts, totalOrders)}
+                <div class="adm-legend">
+                  ${Object.keys(STATUS_META).map(k => {
+                    const pct = totalOrders ? Math.round((counts[k] / totalOrders) * 100) : 0;
+                    return `<div class="adm-legend-item">
+                      <span class="adm-legend-left"><span class="adm-legend-swatch" style="background:${STATUS_META[k].color}"></span>${STATUS_META[k].label}</span>
+                      <strong>${counts[k]} (${pct}%)</strong>
+                    </div>`;
+                  }).join('')}
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="adm-card">
+            <div class="adm-card-head">
+              <div>
+                <h2>Tren Aktivitas Booking</h2>
+                <p>Data aktual dari tabel service_orders.</p>
+              </div>
+              <div class="adm-tabs">
+                <button type="button" class="adm-tab ${S.chartMode === 'daily' ? 'active' : ''}" data-chart-mode="daily">7 Hari</button>
+                <button type="button" class="adm-tab ${S.chartMode === 'monthly' ? 'active' : ''}" data-chart-mode="monthly">6 Bulan</button>
+              </div>
+            </div>
+            <div class="adm-trend-wrap">${renderTrendSvg(series)}</div>
+          </div>
+        </div>
+
+        <aside class="adm-card">
           <div class="adm-card-head">
             <div>
-              <h2>Layanan Paling Banyak Dipesan</h2>
-              <p>Berdasarkan riwayat booking aktual.</p>
+              <h2>Layanan Terpopuler</h2>
+              <p>Berdasarkan riwayat booking.</p>
             </div>
+            <button type="button" class="adm-btn adm-btn-outline adm-btn-xs" id="ov-goto-services">Katalog</button>
           </div>
           ${topServices.length ? `<div class="adm-rank-list">
             ${topServices.map(([name, cnt]) => `
-              <div class="adm-rank-item">
-                <div class="adm-rank-head"><strong>${esc(name)}</strong><span>${cnt} booking</span></div>
+              <div class="adm-rank-row">
+                <span class="adm-rank-name" title="${esc(name)}">${esc(name)}</span>
                 <div class="adm-rank-track"><div class="adm-rank-bar" style="width:${Math.round((cnt / maxSvc) * 100)}%"></div></div>
+                <span class="adm-rank-count">${cnt}x</span>
               </div>`).join('')}
           </div>` : '<p class="empty">Belum ada data pemesanan layanan.</p>'}
-        </div>
+        </aside>
+      </section>
 
-        <div class="adm-card">
-          <div class="adm-card-head">
-            <div>
-              <h2>Aktivitas Booking Terbaru</h2>
-              <p>6 pesanan terakhir yang masuk ke sistem.</p>
-            </div>
-            <button type="button" class="adm-btn adm-btn-outline adm-btn-xs" id="ov-goto-bookings">Lihat Semua</button>
+      <section class="adm-card">
+        <div class="adm-card-head">
+          <div>
+            <h2>Aktivitas Booking Terbaru</h2>
+            <p>6 pesanan terakhir yang masuk ke sistem.</p>
           </div>
-          ${recent.length ? `<div class="adm-table-wrap"><table class="adm-table">
-            <thead><tr><th>Kode</th><th>Pelanggan</th><th>Layanan</th><th>Status</th><th></th></tr></thead>
-            <tbody>
-              ${recent.map(o => `<tr>
-                <td class="adm-nowrap"><strong>${esc(o.order_code)}</strong><span class="adm-sub">${fmtDate(o.created_at)}</span></td>
-                <td><strong>${esc(o.customerName)}</strong><span class="adm-sub">${esc(o.plateNumber)}</span></td>
-                <td>${esc(o.service_name)}</td>
-                <td><span class="adm-pill ${esc(o.status)}">${esc(o.status)}</span></td>
-                <td><button type="button" class="adm-btn adm-btn-outline adm-btn-xs" data-view-order="${o.id}">${ico('eye')}</button></td>
-              </tr>`).join('')}
-            </tbody>
-          </table></div>` : '<p class="empty">Belum ada aktivitas booking.</p>'}
+          <button type="button" class="adm-btn adm-btn-outline adm-btn-xs" id="ov-goto-bookings">Lihat Semua</button>
         </div>
+        ${recent.length ? `<div class="adm-table-wrap"><table class="adm-table">
+          <thead><tr><th>Kode</th><th>Pelanggan</th><th>Layanan</th><th>Estimasi</th><th>Status</th><th></th></tr></thead>
+          <tbody>
+            ${recent.map(o => `<tr>
+              <td class="adm-nowrap"><strong>${esc(o.order_code)}</strong><span class="adm-sub">${fmtDate(o.created_at)}</span></td>
+              <td><strong>${esc(o.customerName)}</strong><span class="adm-sub">${esc(o.plateNumber)}</span></td>
+              <td>${esc(o.service_name)}</td>
+              <td class="adm-nowrap"><strong>${money(o.estimated_cost)}</strong></td>
+              <td><span class="adm-pill ${esc(o.status)}">${esc(o.status)}</span></td>
+              <td><button type="button" class="adm-btn adm-btn-outline adm-btn-xs" data-view-order="${o.id}">${ico('eye')} Detail</button></td>
+            </tr>`).join('')}
+          </tbody>
+        </table></div>` : '<p class="empty">Belum ada aktivitas booking.</p>'}
       </section>`;
 
     document.querySelectorAll('[data-chart-mode]').forEach(btn => {
@@ -547,6 +612,16 @@
         S.chartMode = btn.dataset.chartMode;
         renderOverview(container);
       });
+    });
+
+    document.getElementById('ov-goto-cust')?.addEventListener('click', () => {
+      S.tab = 'customers';
+      renderShell();
+    });
+
+    document.getElementById('ov-goto-services')?.addEventListener('click', () => {
+      S.tab = 'services';
+      renderShell();
     });
 
     document.getElementById('ov-goto-bookings')?.addEventListener('click', () => {

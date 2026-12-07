@@ -37,7 +37,9 @@
     wrench: '<path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L4 17l3 3 5.3-5.3a4 4 0 0 0 5.4-5.4l-3.3 3.3-3-3 3.3-3.3Z"/>',
     refresh: '<path d="M21 12a9 9 0 1 1-2.64-6.36L21 8"/><path d="M21 3v5h-5"/>',
     info: '<circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/>',
-    arrow: '<path d="M5 12h14m-6-6 6 6-6 6"/>'
+    arrow: '<path d="M5 12h14m-6-6 6 6-6 6"/>',
+    search: '<circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/>',
+    home: '<path d="m3 10 9-7 9 7v11a2 2 0 0 1-2 2h-4a1 1 0 0 1-1-1v-6h-4v6a1 1 0 0 1-1 1H5a2 2 0 0 1-2-2Z"/>'
   };
 
   const ico = name =>
@@ -91,6 +93,8 @@
 
   const S = {
     tab: 'dashboard',
+    collapsed: false,
+    chartMode: 'monthly',
     loading: true,
     error: '',
     authUser: null,
@@ -236,82 +240,90 @@
     const displayEmail = S.authUser?.email || getUser()?.email || '';
     const initials = displayName.split(' ').map(w => w[0]).join('').slice(0, 2).toUpperCase() || 'PL';
     const unreadCount = S.notifications.filter(n => !n.is_read).length;
+    const topHeading = S.tab === 'dashboard' ? `Welcome ${displayName} !` : activeMenu.title;
 
     root.innerHTML = `
-      <div class="cst-shell" id="cst-shell">
+      <div class="cst-shell ${S.collapsed ? 'is-collapsed' : ''}" id="cst-shell">
         <div class="cst-overlay" id="cst-overlay"></div>
-        <header class="cst-navbar">
-          <div class="cst-nav-inner">
-            <div class="cst-nav-left">
-              <button type="button" class="cst-mobile-btn" id="cst-mobile-toggle" aria-label="Buka menu">${ico('menu')}</button>
-              <a class="cst-brand" href="/customer/dashboard" id="cst-brand-link">
-                <img src="${CST_LOGO}" alt="Logo Servora">
-                <span>Serv<em>ora</em></span>
-              </a>
+        <aside class="cst-sidebar" aria-label="Menu Dashboard Pelanggan">
+          <div class="cst-side-profile">
+            <div class="cst-profile-ring"><span class="cst-avatar">${esc(initials)}</span></div>
+            <div class="cst-side-user-info">
+              <strong>${esc(displayName)}</strong>
+              <small>${esc(displayEmail)}</small>
             </div>
-            <nav class="cst-nav-links" aria-label="Navigasi Pelanggan">
-              <button type="button" class="cst-nav-link cst-nav-hide-sm ${S.tab === 'dashboard' ? 'active' : ''}" data-cst-tab="dashboard">Dashboard</button>
-              <button type="button" class="cst-nav-link ${S.tab === 'booking' ? 'primary' : ''}" data-cst-tab="booking">${ico('calendar')} Booking Servis</button>
-              <button type="button" class="cst-nav-link cst-nav-hide-sm ${S.tab === 'profile' ? 'active' : ''}" data-cst-tab="profile">Profil</button>
-              <button type="button" class="cst-nav-link logout" id="cst-logout-btn">${ico('logout')} Keluar</button>
-            </nav>
+            <span class="cst-brand-pill"><img src="${CST_LOGO}" alt="">Servora Member</span>
           </div>
-        </header>
-
-        <div class="cst-body">
-          <aside class="cst-sidebar" aria-label="Menu Dashboard Pelanggan">
-            <div class="cst-side-profile">
-              <span class="cst-avatar">${esc(initials)}</span>
-              <div>
-                <strong>${esc(displayName)}</strong>
-                <small>${esc(displayEmail)}</small>
-              </div>
-            </div>
+          <nav class="cst-nav">
             ${MENU.map(m => `
-              <button type="button" class="cst-side-item ${S.tab === m.id ? 'active' : ''}" data-cst-tab="${m.id}">
+              <button type="button" class="cst-side-item ${S.tab === m.id ? 'active' : ''}" data-cst-tab="${m.id}" title="${esc(m.label)}">
                 ${ico(m.icon)}
-                <span>${esc(m.label)}</span>
+                <span class="cst-side-label">${esc(m.label)}</span>
                 ${m.id === 'notifications' && unreadCount > 0 ? `<span class="cst-badge-count">${unreadCount}</span>` : ''}
               </button>`).join('')}
-          </aside>
+          </nav>
+          <div class="cst-side-footer">
+            <button type="button" class="cst-side-logout" id="cst-logout-btn">
+              ${ico('logout')} <span>Keluar</span>
+            </button>
+          </div>
+        </aside>
 
-          <main class="cst-main">
-            <div class="cst-page-head">
-              <div class="cst-page-head-copy">
-                ${S.tab === 'dashboard' ? `<span class="cst-greeting-pill">${ico('user')} Selamat datang kembali, ${esc(displayName)}</span>` : ''}
-                <h1>${esc(activeMenu.title)}</h1>
+        <div class="cst-workspace">
+          <header class="cst-topbar">
+            <div class="cst-top-left">
+              <button type="button" class="cst-icon-btn" id="cst-toggle-sidebar" title="Kecilkan / Perluas Sidebar" aria-label="Toggle Sidebar">${ico('menu')}</button>
+              <div class="cst-page-title">
+                <h1>${esc(topHeading)}</h1>
                 <p>${esc(activeMenu.desc)}</p>
               </div>
-              <div class="cst-head-actions">
-                <button type="button" class="cst-btn cst-btn-outline" id="cst-refresh-btn">${ico('refresh')} Segarkan</button>
-                ${S.tab === 'dashboard' ? `<button type="button" class="cst-btn cst-btn-primary" id="cst-head-book-btn">${ico('calendar')} Booking Servis</button>` : ''}
-              </div>
             </div>
+            <div class="cst-top-right">
+              <form class="cst-top-search" id="cst-global-search-form">
+                <input type="search" id="cst-global-search" placeholder="Cari booking / layanan..." value="${esc(S.historySearch)}">
+                <button type="submit" aria-label="Cari">${ico('search')}</button>
+              </form>
+              <button type="button" class="cst-icon-btn" id="cst-top-notif" title="Notifikasi (${unreadCount} belum dibaca)">
+                ${ico('bell')}
+                ${unreadCount > 0 ? '<span class="dot-alert"></span>' : ''}
+              </button>
+              <button type="button" class="cst-icon-btn" id="cst-refresh-btn" title="Segarkan Data">${ico('refresh')}</button>
+            </div>
+          </header>
+
+          <main class="cst-main">
             ${S.error ? `<div class="notice">${ico('bell')}<span>${esc(S.error)}</span></div>` : ''}
             <div id="cst-view"></div>
           </main>
         </div>
       </div>`;
 
-    document.getElementById('cst-brand-link')?.addEventListener('click', e => {
-      e.preventDefault();
-      switchTab('dashboard');
-    });
-
     document.querySelectorAll('[data-cst-tab]').forEach(btn => {
       btn.addEventListener('click', () => switchTab(btn.dataset.cstTab));
     });
 
-    document.getElementById('cst-mobile-toggle')?.addEventListener('click', () => {
-      document.getElementById('cst-shell')?.classList.toggle('mobile-open');
+    document.getElementById('cst-toggle-sidebar')?.addEventListener('click', () => {
+      const shell = document.getElementById('cst-shell');
+      if (window.innerWidth <= 820) {
+        shell?.classList.toggle('mobile-open');
+      } else {
+        S.collapsed = !S.collapsed;
+        shell?.classList.toggle('is-collapsed', S.collapsed);
+      }
     });
 
     document.getElementById('cst-overlay')?.addEventListener('click', () => {
       document.getElementById('cst-shell')?.classList.remove('mobile-open');
     });
 
+    document.getElementById('cst-global-search-form')?.addEventListener('submit', e => {
+      e.preventDefault();
+      S.historySearch = document.getElementById('cst-global-search')?.value.trim() || '';
+      switchTab('history');
+    });
+
+    document.getElementById('cst-top-notif')?.addEventListener('click', () => switchTab('notifications'));
     document.getElementById('cst-refresh-btn')?.addEventListener('click', () => loadAllData(true));
-    document.getElementById('cst-head-book-btn')?.addEventListener('click', () => switchTab('booking'));
 
     document.getElementById('cst-logout-btn')?.addEventListener('click', () => {
       localStorage.clear();
@@ -334,7 +346,7 @@
   }
 
   /* ============================================================
-     1. DASHBOARD (Halaman Utama Pelanggan)
+     1. DASHBOARD (Halaman Utama Pelanggan — Bento Layout)
      ============================================================ */
   function findUpcomingBooking() {
     const active = S.orders.filter(o => o.status === 'WAITING' || o.status === 'IN_PROGRESS');
@@ -343,78 +355,284 @@
     return withSchedule[0] || active[0];
   }
 
+  function buildOrderSeries(mode) {
+    const now = new Date();
+    const buckets = [];
+    if (mode === 'daily') {
+      for (let i = 6; i >= 0; i--) {
+        const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() - i);
+        const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+        buckets.push({ key, label: d.toLocaleDateString('id-ID', { day: '2-digit', month: 'short' }), count: 0 });
+      }
+      for (const o of S.orders) {
+        const d = new Date(o.created_at);
+        if (Number.isNaN(d.getTime())) continue;
+        const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+        const b = buckets.find(x => x.key === key);
+        if (b) b.count++;
+      }
+    } else {
+      for (let i = 5; i >= 0; i--) {
+        const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+        const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+        buckets.push({ key, label: d.toLocaleDateString('id-ID', { month: 'short' }), count: 0 });
+      }
+      for (const o of S.orders) {
+        const d = new Date(o.created_at);
+        if (Number.isNaN(d.getTime())) continue;
+        const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+        const b = buckets.find(x => x.key === key);
+        if (b) b.count++;
+      }
+    }
+    return buckets;
+  }
+
+  function renderCustDonut(counts, total) {
+    const colors = {
+      WAITING: '#e59b38',
+      IN_PROGRESS: '#4c758a',
+      COMPLETED: '#2b9370',
+      CANCELLED: '#d46a52'
+    };
+    const r = 46;
+    const c = 2 * Math.PI * r;
+    let offset = 0;
+    const segs = Object.keys(colors).map(k => {
+      const frac = total > 0 ? (counts[k] || 0) / total : 0;
+      const len = frac * c;
+      const seg = `<circle cx="71" cy="71" r="${r}" fill="none" stroke="${colors[k]}" stroke-width="32" stroke-dasharray="${len} ${c}" stroke-dashoffset="${-offset}" transform="rotate(-90 71 71)" />`;
+      offset += len;
+      return seg;
+    }).join('');
+    return `
+      <div class="cst-donut-row">
+        <svg class="cst-donut-svg" viewBox="0 0 142 142">
+          <circle cx="71" cy="71" r="${r}" fill="none" stroke="#dce7f0" stroke-width="32" />
+          ${segs}
+          <circle cx="71" cy="71" r="22" fill="#ffffff" />
+          <text x="71" y="76" text-anchor="middle" font-family="Baloo 2, sans-serif" font-size="16" font-weight="800" fill="#16303d">${total}</text>
+        </svg>
+        <div class="cst-legend">
+          ${Object.keys(colors).map(k => {
+            const pct = total ? Math.round(((counts[k] || 0) / total) * 100) : 0;
+            return `<div class="cst-legend-item">
+              <span class="cst-legend-left"><span class="cst-legend-swatch" style="background:${colors[k]}"></span>${esc(STATUS_INFO[k].label)}</span>
+              <strong>${counts[k] || 0} (${pct}%)</strong>
+            </div>`;
+          }).join('')}
+        </div>
+      </div>`;
+  }
+
+  function renderCustTrendSvg(series) {
+    const w = 620, h = 190, padL = 34, padR = 22, padT = 34, padB = 30;
+    const plotW = w - padL - padR;
+    const plotH = h - padT - padB;
+    const maxVal = Math.max(1, ...series.map(s => s.count));
+    const n = series.length || 1;
+    const pts = series.map((s, idx) => {
+      const x = padL + (n === 1 ? plotW / 2 : (idx / (n - 1)) * plotW);
+      const y = padT + plotH - (s.count / maxVal) * plotH;
+      return { x, y, ...s };
+    });
+
+    let linePath = `M ${pts[0].x} ${pts[0].y}`;
+    for (let i = 1; i < pts.length; i++) {
+      const prev = pts[i - 1];
+      const cur = pts[i];
+      const cx = (prev.x + cur.x) / 2;
+      linePath += ` C ${cx} ${prev.y}, ${cx} ${cur.y}, ${cur.x} ${cur.y}`;
+    }
+    const areaPath = `${linePath} L ${pts[pts.length - 1].x} ${padT + plotH} L ${pts[0].x} ${padT + plotH} Z`;
+    const peak = pts.reduce((a, b) => (b.count > a.count ? b : a), pts[0]);
+    const yTicks = [0, Math.ceil(maxVal / 2), maxVal];
+
+    return `
+      <svg class="cst-trend-svg" viewBox="0 0 ${w} ${h}" role="img" aria-label="Tren aktivitas servis Anda">
+        <defs>
+          <linearGradient id="cstTrendFill" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#2b9370" stop-opacity="0.24"/>
+            <stop offset="100%" stop-color="#2b9370" stop-opacity="0.01"/>
+          </linearGradient>
+        </defs>
+        ${yTicks.map(v => {
+          const y = padT + plotH - (v / maxVal) * plotH;
+          return `<line x1="${padL}" y1="${y}" x2="${w - padR}" y2="${y}" stroke="#e7eff6" stroke-dasharray="3 3"/>
+                  <text x="${padL - 8}" y="${y + 4}" text-anchor="end" font-size="10.5" fill="#6c808e">${v}</text>`;
+        }).join('')}
+        <path d="${areaPath}" fill="url(#cstTrendFill)"/>
+        <path d="${linePath}" fill="none" stroke="#2d6478" stroke-width="2.6" stroke-linecap="round"/>
+        ${pts.map(p => `
+          <circle cx="${p.x}" cy="${p.y}" r="4.2" fill="#ffffff" stroke="#1d4052" stroke-width="2.2">
+            <title>${esc(p.label)}: ${p.count} booking</title>
+          </circle>
+          <text x="${p.x}" y="${h - 8}" text-anchor="middle" font-size="11" fill="#6c808e">${esc(p.label)}</text>
+        `).join('')}
+        <g transform="translate(${Math.min(w - 110, Math.max(padL, peak.x - 42))}, ${Math.max(4, peak.y - 28)})">
+          <rect width="84" height="20" rx="6" fill="#2b9370"/>
+          <text x="42" y="13.5" text-anchor="middle" font-size="10" font-weight="700" fill="#ffffff">Puncak: ${peak.count}</text>
+        </g>
+      </svg>`;
+  }
+
   function renderDashboard(view) {
     const totalVehicles = S.vehicles.length;
-    const activeBookings = S.orders.filter(o => o.status === 'WAITING' || o.status === 'IN_PROGRESS').length;
-    const completedBookings = S.orders.filter(o => o.status === 'COMPLETED').length;
+    const counts = {
+      WAITING: S.orders.filter(o => o.status === 'WAITING').length,
+      IN_PROGRESS: S.orders.filter(o => o.status === 'IN_PROGRESS').length,
+      COMPLETED: S.orders.filter(o => o.status === 'COMPLETED').length,
+      CANCELLED: S.orders.filter(o => o.status === 'CANCELLED').length
+    };
+    const activeBookings = counts.WAITING + counts.IN_PROGRESS;
     const unreadNotifs = S.notifications.filter(n => !n.is_read).length;
-
     const upcoming = findUpcomingBooking();
+    const series = buildOrderSeries(S.chartMode);
 
-    // Gabungkan aktivitas booking terbaru & notifikasi status terbaru
+    const svcFreq = {};
+    for (const o of S.orders) {
+      const k = o.service_name || 'Lainnya';
+      svcFreq[k] = (svcFreq[k] || 0) + 1;
+    }
+    const topServices = Object.entries(svcFreq).sort((a, b) => b[1] - a[1]).slice(0, 6);
+    const maxSvc = Math.max(1, ...topServices.map(x => x[1]));
+
     const activities = [
-      ...S.notifications.slice(0, 5).map(n => ({
+      ...S.notifications.slice(0, 4).map(n => ({
         title: n.title,
         desc: n.message,
-        time: n.created_at,
-        orderId: n.service_order_id
+        time: n.created_at
       })),
-      ...S.orders.slice(0, 4).map(o => ({
+      ...S.orders.slice(0, 3).map(o => ({
         title: `Booking ${o.order_code} — ${o.service_name}`,
         desc: `${vehicleText(o.vehicle_id)} • Status: ${STATUS_INFO[o.status]?.label || o.status}`,
-        time: o.created_at,
-        orderId: o.id
+        time: o.created_at
       }))
     ]
       .sort((a, b) => new Date(b.time) - new Date(a.time))
-      .slice(0, 6);
+      .slice(0, 5);
 
     view.innerHTML = `
       <div style="display:grid;gap:20px">
-        <section class="cst-stats">
-          <article class="cst-stat">
-            <div class="cst-stat-top"><span class="cst-stat-label">Total Kendaraan</span><span class="cst-stat-ico">${ico('bike')}</span></div>
-            <div class="cst-stat-val">${totalVehicles}</div>
-            <span class="cst-sub">Motor terdaftar</span>
-          </article>
-          <article class="cst-stat">
-            <div class="cst-stat-top"><span class="cst-stat-label">Booking Aktif</span><span class="cst-stat-ico amber">${ico('wrench')}</span></div>
-            <div class="cst-stat-val">${activeBookings}</div>
-            <span class="cst-sub">Menunggu & dikerjakan</span>
-          </article>
-          <article class="cst-stat">
-            <div class="cst-stat-top"><span class="cst-stat-label">Servis Selesai</span><span class="cst-stat-ico green">${ico('check')}</span></div>
-            <div class="cst-stat-val">${completedBookings}</div>
-            <span class="cst-sub">Riwayat selesai</span>
-          </article>
-          <article class="cst-stat">
-            <div class="cst-stat-top"><span class="cst-stat-label">Notifikasi Belum Dibaca</span><span class="cst-stat-ico red">${ico('bell')}</span></div>
-            <div class="cst-stat-val">${unreadNotifs}</div>
-            <span class="cst-sub">Pembaruan terbaru</span>
-          </article>
+        <section class="cst-overview-card">
+          <div class="cst-overview-head">
+            <h2>Over View</h2>
+            <span>Ringkasan kendaraan &amp; pesanan Anda</span>
+          </div>
+          <div class="cst-stats">
+            <article class="cst-stat tone-blue">
+              <span class="cst-stat-ico blue">${ico('bike')}</span>
+              <div class="cst-stat-body">
+                <div class="cst-stat-val">${totalVehicles}</div>
+                <span class="cst-stat-label">Total Kendaraan</span>
+              </div>
+            </article>
+            <article class="cst-stat tone-amber">
+              <span class="cst-stat-ico amber">${ico('wrench')}</span>
+              <div class="cst-stat-body">
+                <div class="cst-stat-val">${activeBookings}</div>
+                <span class="cst-stat-label">Booking Aktif</span>
+              </div>
+            </article>
+            <article class="cst-stat tone-green">
+              <span class="cst-stat-ico green">${ico('check')}</span>
+              <div class="cst-stat-body">
+                <div class="cst-stat-val">${counts.COMPLETED}</div>
+                <span class="cst-stat-label">Servis Selesai</span>
+              </div>
+            </article>
+            <article class="cst-stat tone-red">
+              <span class="cst-stat-ico red">${ico('bell')}</span>
+              <div class="cst-stat-body">
+                <div class="cst-stat-val">${unreadNotifs}</div>
+                <span class="cst-stat-label">Notifikasi Baru</span>
+              </div>
+            </article>
+          </div>
         </section>
 
-        <section class="cst-card">
-          <div class="cst-card-head">
-            <div>
-              <h2>Akses Cepat</h2>
-              <p>Langkah cepat untuk kebutuhan perawatan motor Anda.</p>
+        <section class="cst-bento-main">
+          <div class="cst-bento-left">
+            <div class="cst-bento-top-row">
+              <article class="cst-mini-card">
+                <div class="cst-mini-head">
+                  <h3>Total Booking</h3>
+                  <button type="button" class="cst-mini-dots" id="qa-history-dot" title="Lihat Riwayat Booking">⋮</button>
+                </div>
+                <span class="cst-stat-ico blue">${ico('calendar')}</span>
+                <div>
+                  <div class="cst-stat-val" style="font-size:32px">${S.orders.length}</div>
+                  <span class="cst-sub">Total pesanan terdaftar</span>
+                  <span class="cst-sub" style="margin-top:4px;color:var(--cst-teal);font-weight:600">${counts.IN_PROGRESS} sedang dikerjakan</span>
+                </div>
+              </article>
+
+              <div class="cst-card">
+                <div class="cst-card-head">
+                  <div>
+                    <h2>Status Servis Saya</h2>
+                    <p>Proporsi status seluruh booking Anda.</p>
+                  </div>
+                </div>
+                ${renderCustDonut(counts, S.orders.length)}
+              </div>
+            </div>
+
+            <div class="cst-card">
+              <div class="cst-card-head">
+                <div>
+                  <h2>Tren Booking Saya</h2>
+                  <p>Riwayat aktivitas pengajuan servis Anda.</p>
+                </div>
+                <div class="cst-tabs">
+                  <button type="button" class="cst-tab ${S.chartMode === 'daily' ? 'active' : ''}" data-cst-chart="daily">7 Hari</button>
+                  <button type="button" class="cst-tab ${S.chartMode === 'monthly' ? 'active' : ''}" data-cst-chart="monthly">6 Bulan</button>
+                </div>
+              </div>
+              <div class="cst-trend-wrap">${renderCustTrendSvg(series)}</div>
             </div>
           </div>
-          <div class="cst-quick-grid">
-            <button type="button" class="cst-quick-btn" id="qa-booking">
-              <span class="cst-quick-ico">${ico('calendar')}</span>
-              <div><strong>Booking Servis</strong><span>Ajukan jadwal perawatan</span></div>
-            </button>
-            <button type="button" class="cst-quick-btn" id="qa-vehicle">
-              <span class="cst-quick-ico">${ico('plus')}</span>
-              <div><strong>Tambah Kendaraan</strong><span>Daftarkan motor Anda</span></div>
-            </button>
-            <button type="button" class="cst-quick-btn" id="qa-history">
-              <span class="cst-quick-ico">${ico('clock')}</span>
-              <div><strong>Lihat Riwayat</strong><span>Pantau semua pesanan</span></div>
-            </button>
-          </div>
+
+          <aside class="cst-card" style="display:flex;flex-direction:column;gap:18px">
+            <div class="cst-card-head" style="margin-bottom:0">
+              <div>
+                <h2>Layanan Pilihan</h2>
+                <p>${topServices.length ? 'Layanan yang sering Anda pesan.' : 'Katalog layanan tersedia.'}</p>
+              </div>
+              <button type="button" class="cst-btn cst-btn-outline cst-btn-xs" id="qa-booking-side">Booking</button>
+            </div>
+            ${topServices.length ? `<div class="cst-rank-list">
+              ${topServices.map(([name, cnt]) => `
+                <div class="cst-rank-row">
+                  <span class="cst-rank-name" title="${esc(name)}">${esc(name)}</span>
+                  <div class="cst-rank-track"><div class="cst-rank-bar" style="width:${Math.round((cnt / maxSvc) * 100)}%"></div></div>
+                  <span class="cst-rank-count">${cnt}x</span>
+                </div>`).join('')}
+            </div>` : `<div class="cst-rank-list">
+              ${S.services.slice(0, 5).map(svc => `
+                <div class="cst-rank-row">
+                  <span class="cst-rank-name" title="${esc(svc.name)}">${esc(svc.name)}</span>
+                  <div class="cst-rank-track"><div class="cst-rank-bar" style="width:72%"></div></div>
+                  <span class="cst-rank-count">${money(svc.base_price).replace('Rp', '').trim()}</span>
+                </div>`).join('') || '<p class="empty">Belum ada layanan tersedia.</p>'}
+            </div>`}
+
+            <div style="border-top:1px solid var(--cst-line);padding-top:16px;display:grid;gap:10px">
+              <strong style="font-size:13.5px;color:var(--cst-navy)">Akses Cepat</strong>
+              <button type="button" class="cst-quick-btn" id="qa-booking">
+                <span class="cst-quick-ico">${ico('calendar')}</span>
+                <div><strong>Booking Servis</strong><span>Ajukan jadwal perawatan</span></div>
+              </button>
+              <button type="button" class="cst-quick-btn" id="qa-vehicle">
+                <span class="cst-quick-ico">${ico('plus')}</span>
+                <div><strong>Tambah Kendaraan</strong><span>Daftarkan motor Anda</span></div>
+              </button>
+              <button type="button" class="cst-quick-btn" id="qa-history">
+                <span class="cst-quick-ico">${ico('clock')}</span>
+                <div><strong>Lihat Riwayat</strong><span>Pantau semua pesanan</span></div>
+              </button>
+            </div>
+          </aside>
         </section>
 
         <section class="cst-grid-2">
@@ -474,9 +692,17 @@
         </section>
       </div>`;
 
+    view.querySelectorAll('[data-cst-chart]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        S.chartMode = btn.dataset.cstChart;
+        renderDashboard(view);
+      });
+    });
     document.getElementById('qa-booking')?.addEventListener('click', () => switchTab('booking'));
+    document.getElementById('qa-booking-side')?.addEventListener('click', () => switchTab('booking'));
     document.getElementById('empty-go-book')?.addEventListener('click', () => switchTab('booking'));
     document.getElementById('qa-history')?.addEventListener('click', () => switchTab('history'));
+    document.getElementById('qa-history-dot')?.addEventListener('click', () => switchTab('history'));
     document.getElementById('qa-vehicle')?.addEventListener('click', () => {
       switchTab('vehicles');
       setTimeout(() => openVehicleModal(null), 50);

@@ -590,3 +590,25 @@ select[data-order] { padding: 8px 10px; font-size: 13px; min-width: 140px; }
   .reveal { opacity: 1; transform: none; transition: none; }
   .process-step:hover .step-icon { transform: none; }
 }
+
+/* ---------- Password Visibility Toggle ---------- */
+.pwd-field { position: relative; display: flex; align-items: center; }
+.pwd-field input { padding-right: 46px; }
+.pwd-toggle {
+  position: absolute;
+  right: 8px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 34px;
+  height: 34px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--muted);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  transition: color .16s, background .16s;
+}
+.pwd-toggle:hover { color: var(--azure); background: var(--ice); }
+.pwd-toggle .icon { width: 19px; height: 19px; }

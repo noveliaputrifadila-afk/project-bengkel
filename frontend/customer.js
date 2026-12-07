@@ -1281,15 +1281,15 @@
           <form id="cst-pwd-form">
             <div class="form-group">
               <label for="cp-cur-pwd">Kata Sandi Saat Ini</label>
-              <input id="cp-cur-pwd" type="password" required placeholder="Masukkan kata sandi saat ini">
+              ${window.pwdField('<input id="cp-cur-pwd" type="password" required placeholder="Masukkan kata sandi saat ini">', 'cp-cur-pwd')}
             </div>
             <div class="form-group">
               <label for="cp-new-pwd">Kata Sandi Baru</label>
-              <input id="cp-new-pwd" type="password" minlength="8" required placeholder="Minimal 8 karakter">
+              ${window.pwdField('<input id="cp-new-pwd" type="password" minlength="8" required placeholder="Minimal 8 karakter">', 'cp-new-pwd')}
             </div>
             <div class="form-group">
               <label for="cp-cnf-pwd">Konfirmasi Kata Sandi Baru</label>
-              <input id="cp-cnf-pwd" type="password" minlength="8" required placeholder="Ulangi kata sandi baru">
+              ${window.pwdField('<input id="cp-cnf-pwd" type="password" minlength="8" required placeholder="Ulangi kata sandi baru">', 'cp-cnf-pwd')}
             </div>
             <button type="submit" class="cst-btn cst-btn-primary" id="cp-pwd-submit">${ico('check')} Simpan Kata Sandi Baru</button>
           </form>

@@ -1417,15 +1417,15 @@
           <form id="adm-pwd-form">
             <div class="form-group">
               <label for="adm-cur-pwd">Password Saat Ini</label>
-              <input id="adm-cur-pwd" type="password" required placeholder="Masukkan password saat ini">
+              ${window.pwdField('<input id="adm-cur-pwd" type="password" required placeholder="Masukkan password saat ini">', 'adm-cur-pwd')}
             </div>
             <div class="form-group">
               <label for="adm-new-pwd">Password Baru</label>
-              <input id="adm-new-pwd" type="password" minlength="8" required placeholder="Minimal 8 karakter">
+              ${window.pwdField('<input id="adm-new-pwd" type="password" minlength="8" required placeholder="Minimal 8 karakter">', 'adm-new-pwd')}
             </div>
             <div class="form-group">
               <label for="adm-cnf-pwd">Konfirmasi Password Baru</label>
-              <input id="adm-cnf-pwd" type="password" minlength="8" required placeholder="Ulangi password baru">
+              ${window.pwdField('<input id="adm-cnf-pwd" type="password" minlength="8" required placeholder="Ulangi password baru">', 'adm-cnf-pwd')}
             </div>
             <div class="adm-actions" style="justify-content:space-between;margin-top:16px">
               <button type="submit" class="adm-btn adm-btn-primary">${ico('check')} Perbarui Password</button>

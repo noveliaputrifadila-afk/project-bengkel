@@ -43,9 +43,25 @@ const ICONS = {
   menu: '<path d="M4 7h16M4 12h16M4 17h16"/>',
   bike: '<circle cx="5.5" cy="17.5" r="3.5"/><circle cx="18.5" cy="17.5" r="3.5"/><path d="M5.5 17.5 10 9h4l4.5 8.5M10 9 8 6h4m2 3 4-4"/>',
   spark: '<path d="M12 2v4m0 12v4M2 12h4m12 0h4M5 5l3 3m8 8 3 3M19 5l-3 3M8 16l-3 3"/>',
-  play: '<path d="m9 7 9 5-9 5V7Z"/>'
+  play: '<path d="m9 7 9 5-9 5V7Z"/>',
+  eye: '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/>',
+  eyeOff: '<path d="M10.6 5.1A10.7 10.7 0 0 1 12 5c6.5 0 10 7 10 7a18.5 18.5 0 0 1-3.2 4.3M6.6 6.6A18.3 18.3 0 0 0 2 12s3.5 7 10 7a10.4 10.4 0 0 0 5.4-1.6M9.9 9.9a3 3 0 1 0 4.2 4.2M3 3l18 18"/>'
 };
 const icon = (name, cls = '') => `<svg class="icon ${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[name] || ''}</svg>`;
+
+window.pwdField = (inputHtml, id) => `<div class="pwd-field">${inputHtml}<button type="button" class="pwd-toggle" data-pwd-target="${id}" aria-label="Tampilkan password" title="Tampilkan password">${icon('eye')}</button></div>`;
+
+document.addEventListener('click', e => {
+  const btn = e.target.closest('.pwd-toggle[data-pwd-target]');
+  if (!btn) return;
+  const input = document.getElementById(btn.dataset.pwdTarget);
+  if (!input) return;
+  const show = input.type === 'password';
+  input.type = show ? 'text' : 'password';
+  btn.innerHTML = icon(show ? 'eyeOff' : 'eye');
+  btn.setAttribute('aria-label', show ? 'Sembunyikan password' : 'Tampilkan password');
+  btn.setAttribute('title', show ? 'Sembunyikan password' : 'Tampilkan password');
+});
 
 async function api(path, opt = {}) {
   const headers = { 'Content-Type': 'application/json', ...(opt.headers || {}) };
@@ -492,7 +508,7 @@ function login() {
   if (next) sessionStorage.setItem('bk_next', next);
   const form = `<div id="login-msg"></div><form id="login-form">
     <div class="form-group"><label for="email">Email</label><input id="email" type="email" autocomplete="username" placeholder="nama@email.com" required></div>
-    <div class="form-group"><label for="password">Password</label><input id="password" type="password" autocomplete="current-password" placeholder="Masukkan password Anda" required></div>
+    <div class="form-group"><label for="password">Password</label>${window.pwdField('<input id="password" type="password" autocomplete="current-password" placeholder="Masukkan password Anda" required>', 'password')}</div>
     <button class="btn btn-primary btn-block" type="submit">Masuk ${icon('arrow')}</button></form>`;
   app.innerHTML = authLayout('Selamat datang kembali!', 'Masuk untuk melanjutkan ke akun Servora Anda.', form, 'Belum memiliki akun? <a href="/register">Daftar Sekarang</a>');
   bindHeader();
@@ -514,8 +530,8 @@ function register() {
     <div class="form-group"><label for="name">Nama lengkap</label><input id="name" required placeholder="Nama lengkap"></div>
     <div class="form-group"><label for="email">Email</label><input id="email" type="email" required placeholder="nama@email.com"></div>
     <div class="form-group"><label for="phone">Nomor telepon</label><input id="phone" placeholder="08xxxxxxxxxx"></div>
-    <div class="form-group"><label for="password">Password</label><input id="password" type="password" minlength="8" required placeholder="Minimal 8 karakter"></div>
-    <div class="form-group"><label for="confirm">Konfirmasi password</label><input id="confirm" type="password" minlength="8" required placeholder="Ulangi password"></div>
+    <div class="form-group"><label for="password">Password</label>${window.pwdField('<input id="password" type="password" minlength="8" required placeholder="Minimal 8 karakter">', 'password')}</div>
+    <div class="form-group"><label for="confirm">Konfirmasi password</label>${window.pwdField('<input id="confirm" type="password" minlength="8" required placeholder="Ulangi password">', 'confirm')}</div>
     <button class="btn btn-primary btn-block" type="submit">Daftar Sekarang ${icon('arrow')}</button></form>`;
   app.innerHTML = authLayout('Daftar akun pelanggan', 'Buat akun untuk melakukan booking dan memantau servis kendaraan.', form, 'Sudah memiliki akun? <a href="/login">Masuk</a>');
   bindHeader();

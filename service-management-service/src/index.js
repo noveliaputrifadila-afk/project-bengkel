@@ -55,6 +55,12 @@ async function connectRabbit() {
   for (let i = 0; i < 30; i++) {
     try {
       const c = await amqp.connect(process.env.RABBITMQ_URL || 'amqp://localhost');
+      c.on('error', err => console.error('RabbitMQ connection error:', err.message));
+      c.on('close', () => {
+        console.warn('RabbitMQ connection closed, reconnecting...');
+        channel = null;
+        setTimeout(() => connectRabbit().catch(e => console.error('RabbitMQ reconnect failed:', e.message)), 3000);
+      });
       channel = await c.createChannel();
       await channel.assertExchange(EXCHANGE, 'topic', { durable: true });
       await channel.assertQueue(QUEUE, { durable: true });
@@ -72,8 +78,8 @@ async function connectRabbit() {
 
 function publish(type, data) {
   if (!channel) {
-    console.error('RabbitMQ belum siap, event tidak terkirim');
-    return;
+    console.error('RabbitMQ belum siap, event tidak terkirim:', type);
+    return false;
   }
   const event = {
     eventId: `evt-${Date.now()}-${Math.random().toString(16).slice(2)}`,
@@ -81,10 +87,12 @@ function publish(type, data) {
     occurredAt: new Date().toISOString(),
     data
   };
-  channel.publish(EXCHANGE, type, Buffer.from(JSON.stringify(event)), {
+  const ok = channel.publish(EXCHANGE, type, Buffer.from(JSON.stringify(event)), {
     persistent: true,
     contentType: 'application/json'
   });
+  console.log(`[RabbitMQ Published] ${type} (${event.eventId}) order=${data.orderCode || data.orderId}`);
+  return ok;
 }
 
 async function init() {
@@ -194,9 +202,13 @@ app.post('/api/service-orders', auth, roles('CUSTOMER'), async (q, s) => {
       return s.status(400).json({ message: 'Pilih kendaraan dan layanan.' });
     const base = process.env.CUSTOMER_SERVICE_URL || 'http://localhost:3001';
     const [cr, vr] = await Promise.all([
-      axios.get(`${base}/internal/customers/${q.user.customerId}`),
-      axios.get(`${base}/internal/vehicles/${vehicleId}`)
+      axios.get(`${base}/internal/customers/${q.user.customerId}`, { timeout: 5000, validateStatus: () => true }),
+      axios.get(`${base}/internal/vehicles/${vehicleId}`, { timeout: 5000, validateStatus: () => true })
     ]);
+    if (cr.status === 404) return s.status(404).json({ message: 'Data pelanggan tidak ditemukan.' });
+    if (vr.status === 404) return s.status(404).json({ message: 'Kendaraan tidak ditemukan.' });
+    if (cr.status >= 400 || vr.status >= 400)
+      return s.status(502).json({ message: 'Gagal memvalidasi data pelanggan atau kendaraan.' });
     if (Number(vr.data.vehicle.customer_id) !== Number(cr.data.customer.id))
       return s.status(403).json({ message: 'Kendaraan bukan milik akun ini.' });
     const [sv] = await db.query('SELECT id,name,base_price FROM services WHERE id=? AND is_active=1', [serviceId]);

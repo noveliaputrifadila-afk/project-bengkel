@@ -7,7 +7,7 @@
    ============================================================ */
 
 (function () {
-  const ADM_API = 'http://localhost:3000/api';
+  const ADM_API = '/api';
   const ADM_LOGO = '/assets/logo-transparent.png';
 
   const STATUS_META = {
@@ -1042,8 +1042,9 @@
         <div class="adm-toolbar">
           <div class="adm-filters">
             <input type="search" class="adm-input" id="cust-search" style="min-width:260px" placeholder="Cari nama, email, atau nomor telepon..." value="${esc(S.customerSearch)}">
+            <span class="adm-sub">Total <strong>${list.length}</strong> pelanggan terdaftar</span>
           </div>
-          <span class="adm-sub">Total <strong>${list.length}</strong> pelanggan terdaftar</span>
+          <button type="button" class="adm-btn adm-btn-primary" id="adm-create-cust-btn">${ico('plus')} Buat Akun Pelanggan</button>
         </div>
 
         ${list.length ? `<div class="adm-table-wrap"><table class="adm-table">
@@ -1077,8 +1078,89 @@
       renderCustomers(container);
     });
 
+    document.getElementById('adm-create-cust-btn')?.addEventListener('click', () => openCreateCustomerModal());
+
     container.querySelectorAll('[data-view-cust]').forEach(btn => {
       btn.addEventListener('click', () => openCustomerDetailModal(btn.dataset.viewCust));
+    });
+  }
+
+  function openCreateCustomerModal() {
+    const pwdInput = (html, id) => (typeof window.pwdField === 'function' ? window.pwdField(html, id) : html);
+    const body = `
+      <div id="cc-err"></div>
+      <form id="adm-create-cust-form">
+        <div class="form-grid">
+          <div class="form-group">
+            <label for="cc-name">Nama Lengkap</label>
+            <input id="cc-name" required placeholder="Contoh: Budi Santoso">
+          </div>
+          <div class="form-group">
+            <label for="cc-phone">Nomor Telepon</label>
+            <input id="cc-phone" type="tel" placeholder="08xxxxxxxxxx">
+          </div>
+        </div>
+        <div class="form-group">
+          <label for="cc-email">Email Pelanggan</label>
+          <input id="cc-email" type="email" required placeholder="pelanggan@email.com">
+        </div>
+        <div class="form-group">
+          <label for="cc-address">Alamat (Opsional)</label>
+          <textarea id="cc-address" placeholder="Alamat domisili pelanggan..."></textarea>
+        </div>
+        <div class="form-grid">
+          <div class="form-group">
+            <label for="cc-pwd">Password Awal</label>
+            ${pwdInput('<input id="cc-pwd" type="password" minlength="8" required placeholder="Minimal 8 karakter">', 'cc-pwd')}
+          </div>
+          <div class="form-group">
+            <label for="cc-confirm">Konfirmasi Password</label>
+            ${pwdInput('<input id="cc-confirm" type="password" minlength="8" required placeholder="Ulangi password">', 'cc-confirm')}
+          </div>
+        </div>
+        <p class="adm-sub" style="margin-bottom:4px">Pelanggan dapat langsung login menggunakan email dan password di atas, lalu mengganti password kapan saja di menu Profil Saya.</p>
+        <div class="adm-modal-foot" style="padding-bottom:0">
+          <button type="button" class="adm-btn adm-btn-outline" id="cc-cancel">Batal</button>
+          <button type="submit" class="adm-btn adm-btn-primary" id="cc-submit">${ico('check')} Buat Akun Pelanggan</button>
+        </div>
+      </form>`;
+
+    openModal('Buat Akun Pelanggan Baru', body);
+    document.getElementById('cc-cancel')?.addEventListener('click', closeModal);
+    document.getElementById('adm-create-cust-form')?.addEventListener('submit', async e => {
+      e.preventDefault();
+      const errEl = document.getElementById('cc-err');
+      const name = document.getElementById('cc-name').value.trim();
+      const email = document.getElementById('cc-email').value.trim().toLowerCase();
+      const phone = document.getElementById('cc-phone').value.trim();
+      const address = document.getElementById('cc-address').value.trim();
+      const password = document.getElementById('cc-pwd').value;
+      const confirm = document.getElementById('cc-confirm').value;
+
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) {
+        errEl.innerHTML = `<div class="notice">${ico('bell')}<span>Format email tidak valid. Contoh: pelanggan@email.com.</span></div>`;
+        return;
+      }
+      if (password !== confirm) {
+        errEl.innerHTML = `<div class="notice">${ico('bell')}<span>Konfirmasi password tidak cocok.</span></div>`;
+        return;
+      }
+
+      const btn = document.getElementById('cc-submit');
+      btn.disabled = true;
+      errEl.innerHTML = '';
+      try {
+        await admApi('/customers', {
+          method: 'POST',
+          body: JSON.stringify({ name, email, phone, address, password })
+        });
+        closeModal();
+        toast(`Akun pelanggan "${name}" berhasil dibuat.`, 'ok');
+        await loadAllData();
+      } catch (err) {
+        errEl.innerHTML = `<div class="notice">${ico('bell')}<span>${esc(err.message)}</span></div>`;
+        btn.disabled = false;
+      }
     });
   }
 

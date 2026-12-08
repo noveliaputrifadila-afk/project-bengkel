@@ -9,7 +9,7 @@
    ============================================================ */
 
 (function () {
-  const CST_API = 'http://localhost:3000/api';
+  const CST_API = '/api';
   const CST_LOGO = '/assets/logo-transparent.png';
   const PLATE_REGEX = /^[A-Z]{1,2}\s?\d{1,4}\s?[A-Z]{0,3}$/;
 

@@ -5,7 +5,9 @@
    remain 100% untouched.
    ============================================================ */
 
-.cst-shell {
+.cst-shell,
+.cst-modal-backdrop,
+.cst-toast-wrap {
   --cst-teal: #1d4052;
   --cst-teal-deep: #153140;
   --cst-teal-mid: #3a6073;
@@ -27,7 +29,9 @@
   --cst-red-bg: #fdece6;
   --cst-shadow: 0 6px 22px rgba(22, 48, 61, 0.06);
   --cst-shadow-md: 0 14px 36px rgba(22, 48, 61, 0.12);
+}
 
+.cst-shell {
   min-height: 100vh;
   background: linear-gradient(155deg, #ebf2f8 0%, #dfeaf3 100%);
   color: var(--cst-navy);

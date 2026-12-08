@@ -95,32 +95,40 @@ async function init() {
 
 app.get('/health', (_q, s) => s.json({ service: 'customer-vehicle-service', status: 'ok' }));
 
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+
 app.post('/api/auth/register', async (req, res) => {
   try {
     const { name, email, password, phone = '', address = '' } = req.body;
-    if (!name || !email || !password)
+    const cleanName = String(name || '').trim();
+    const cleanEmail = String(email || '').trim().toLowerCase();
+    const cleanPhone = String(phone || '').trim();
+    const cleanAddress = String(address || '').trim();
+    if (!cleanName || !cleanEmail || !password)
       return res.status(400).json({ message: 'Nama, email, dan password wajib diisi.' });
-    if (password.length < 8)
+    if (!EMAIL_REGEX.test(cleanEmail))
+      return res.status(400).json({ message: 'Format email tidak valid. Contoh: nama@email.com.' });
+    if (String(password).length < 8)
       return res.status(400).json({ message: 'Password minimal 8 karakter.' });
-    const e = email.trim().toLowerCase();
-    const [old] = await db.query('SELECT id FROM users WHERE email=?', [e]);
+    const [old] = await db.query('SELECT id FROM users WHERE email=?', [cleanEmail]);
     if (old.length) return res.status(409).json({ message: 'Email sudah terdaftar.' });
-    const hash = await bcrypt.hash(password, 10);
+    const hash = await bcrypt.hash(String(password), 10);
     const c = await db.getConnection();
     try {
       await c.beginTransaction();
       const [u] = await c.query(
         "INSERT INTO users(email,password_hash,role) VALUES(?,?,'CUSTOMER')",
-        [e, hash]
+        [cleanEmail, hash]
       );
-      await c.query('INSERT INTO customers(user_id,name,phone,address) VALUES(?,?,?,?)', [
-        u.insertId,
-        name,
-        phone,
-        address
-      ]);
+      const [cust] = await c.query(
+        'INSERT INTO customers(user_id,name,phone,address) VALUES(?,?,?,?)',
+        [u.insertId, cleanName, cleanPhone, cleanAddress]
+      );
       await c.commit();
-      res.status(201).json({ message: 'Registrasi berhasil. Silakan login.' });
+      res.status(201).json({
+        message: 'Registrasi berhasil. Silakan login.',
+        user: { id: u.insertId, customerId: cust.insertId, name: cleanName, email: cleanEmail, role: 'CUSTOMER' }
+      });
     } catch (err) {
       await c.rollback();
       throw err;
@@ -128,7 +136,7 @@ app.post('/api/auth/register', async (req, res) => {
       c.release();
     }
   } catch (e) {
-    console.error(e);
+    console.error('Register error:', e.message);
     res.status(500).json({ message: 'Registrasi gagal.' });
   }
 });
@@ -136,12 +144,15 @@ app.post('/api/auth/register', async (req, res) => {
 app.post('/api/auth/login', async (req, res) => {
   try {
     const { email, password } = req.body;
+    const cleanEmail = String(email || '').trim().toLowerCase();
+    if (!cleanEmail || !password)
+      return res.status(400).json({ message: 'Email dan password wajib diisi.' });
     const [rows] = await db.query(
       'SELECT u.*,c.id customer_id,c.name customer_name FROM users u LEFT JOIN customers c ON c.user_id=u.id WHERE u.email=?',
-      [String(email || '').trim().toLowerCase()]
+      [cleanEmail]
     );
     const u = rows[0];
-    if (!u || !u.is_active || !(await bcrypt.compare(password || '', u.password_hash)))
+    if (!u || !u.is_active || !(await bcrypt.compare(String(password), u.password_hash)))
       return res.status(401).json({ message: 'Email atau password tidak sesuai.' });
     const displayName = u.customer_name || u.name || 'Admin Servora';
     const user = {
@@ -158,7 +169,7 @@ app.post('/api/auth/login', async (req, res) => {
     );
     res.json({ message: 'Login berhasil.', token, user });
   } catch (e) {
-    console.error(e);
+    console.error('Login error:', e.message);
     res.status(500).json({ message: 'Login gagal.' });
   }
 });
@@ -262,6 +273,58 @@ app.get('/api/customers', auth, roles('ADMIN'), async (_req, res) => {
   } catch (e) {
     console.error(e);
     res.status(500).json({ message: 'Gagal memuat data pelanggan.' });
+  }
+});
+
+// Admin: membuatkan akun baru untuk pelanggan
+app.post('/api/customers', auth, roles('ADMIN'), async (req, res) => {
+  try {
+    const { name, email, password, phone = '', address = '' } = req.body;
+    const cleanName = String(name || '').trim();
+    const cleanEmail = String(email || '').trim().toLowerCase();
+    const cleanPhone = String(phone || '').trim();
+    const cleanAddress = String(address || '').trim();
+    if (!cleanName || !cleanEmail || !password)
+      return res.status(400).json({ message: 'Nama, email, dan password wajib diisi.' });
+    if (!EMAIL_REGEX.test(cleanEmail))
+      return res.status(400).json({ message: 'Format email tidak valid. Contoh: nama@email.com.' });
+    if (String(password).length < 8)
+      return res.status(400).json({ message: 'Password minimal 8 karakter.' });
+    const [old] = await db.query('SELECT id FROM users WHERE email=?', [cleanEmail]);
+    if (old.length) return res.status(409).json({ message: 'Email sudah terdaftar.' });
+    const hash = await bcrypt.hash(String(password), 10);
+    const c = await db.getConnection();
+    try {
+      await c.beginTransaction();
+      const [u] = await c.query(
+        "INSERT INTO users(email,password_hash,role) VALUES(?,?,'CUSTOMER')",
+        [cleanEmail, hash]
+      );
+      const [cust] = await c.query(
+        'INSERT INTO customers(user_id,name,phone,address) VALUES(?,?,?,?)',
+        [u.insertId, cleanName, cleanPhone, cleanAddress]
+      );
+      await c.commit();
+      res.status(201).json({
+        message: 'Akun pelanggan berhasil dibuat.',
+        customer: {
+          id: cust.insertId,
+          user_id: u.insertId,
+          name: cleanName,
+          email: cleanEmail,
+          phone: cleanPhone,
+          address: cleanAddress
+        }
+      });
+    } catch (err) {
+      await c.rollback();
+      throw err;
+    } finally {
+      c.release();
+    }
+  } catch (e) {
+    console.error('Admin create customer error:', e.message);
+    res.status(500).json({ message: 'Gagal membuat akun pelanggan.' });
   }
 });
 

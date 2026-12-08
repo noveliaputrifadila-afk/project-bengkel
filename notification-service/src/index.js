@@ -78,6 +78,11 @@ async function consume() {
   for (let i = 0; i < 30; i++) {
     try {
       const conn = await amqp.connect(process.env.RABBITMQ_URL || 'amqp://localhost');
+      conn.on('error', err => console.error('RabbitMQ connection error:', err.message));
+      conn.on('close', () => {
+        console.warn('RabbitMQ connection closed, reconnecting consumer...');
+        setTimeout(() => consume().catch(e => console.error('RabbitMQ consumer reconnect failed:', e.message)), 3000);
+      });
       const ch = await conn.createChannel();
       await ch.assertExchange(EXCHANGE, 'topic', { durable: true });
       await ch.assertQueue(QUEUE, { durable: true });
@@ -110,9 +115,10 @@ async function consume() {
               'INSERT IGNORE INTO notifications(event_id,customer_id,service_order_id,event_type,title,message,is_read,admin_is_read) VALUES(?,?,?,?,?,?,FALSE,FALSE)',
               [ev.eventId, d.customerId, d.orderId, ev.eventType, title, message]
             );
+            console.log(`[RabbitMQ Consumed] ${ev.eventType} (${ev.eventId}) -> saved to notification_db`);
             ch.ack(msg);
           } catch (e) {
-            console.error('Event gagal diproses', e);
+            console.error('Event gagal diproses:', e.message);
             ch.nack(msg, false, false);
           }
         },

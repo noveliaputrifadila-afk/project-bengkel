@@ -1,4 +1,4 @@
-const API = 'http://localhost:3000/api';
+const API = '/api';
 const app = document.getElementById('app');
 const LOGO = '/assets/logo-transparent.png';
 
@@ -514,14 +514,24 @@ function login() {
   bindHeader();
   document.getElementById('login-form').addEventListener('submit', async e => {
     e.preventDefault();
+    const btn = e.target.querySelector('button[type="submit"]');
+    const email = document.getElementById('email').value.trim().toLowerCase();
+    const password = document.getElementById('password').value;
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) {
+      return message('login-msg', 'Format email tidak valid. Pastikan memakai domain seperti nama@email.com.');
+    }
+    if (btn) btn.disabled = true;
     try {
-      const d = await api('/auth/login', { method: 'POST', body: JSON.stringify({ email: document.getElementById('email').value, password: document.getElementById('password').value }) });
+      const d = await api('/auth/login', { method: 'POST', body: JSON.stringify({ email, password }) });
       localStorage.setItem('bk_token', d.token);
       localStorage.setItem('bk_user', JSON.stringify(d.user));
       const intent = sessionStorage.getItem('bk_next');
       sessionStorage.removeItem('bk_next');
       location.href = intent === 'booking' && d.user.role === 'CUSTOMER' ? '/customer/dashboard#booking' : d.user.role === 'ADMIN' ? '/admin/dashboard' : '/customer/dashboard';
-    } catch (err) { message('login-msg', err.message); }
+    } catch (err) {
+      message('login-msg', err.message);
+      if (btn) btn.disabled = false;
+    }
   });
 }
 
@@ -537,13 +547,24 @@ function register() {
   bindHeader();
   document.getElementById('register-form').addEventListener('submit', async e => {
     e.preventDefault();
+    const btn = e.target.querySelector('button[type="submit"]');
+    const name = document.getElementById('name').value.trim();
+    const email = document.getElementById('email').value.trim().toLowerCase();
+    const phone = document.getElementById('phone').value.trim();
     const p = document.getElementById('password').value;
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) {
+      return message('register-msg', 'Format email tidak valid. Pastikan memakai domain seperti nama@email.com.');
+    }
     if (p !== document.getElementById('confirm').value) return message('register-msg', 'Konfirmasi password tidak sama.');
+    if (btn) btn.disabled = true;
     try {
-      await api('/auth/register', { method: 'POST', body: JSON.stringify({ name: document.getElementById('name').value, email: document.getElementById('email').value, phone: document.getElementById('phone').value, password: p }) });
+      await api('/auth/register', { method: 'POST', body: JSON.stringify({ name, email, phone, password: p }) });
       message('register-msg', 'Registrasi berhasil. Mengarahkan ke halaman login...', true);
       setTimeout(() => location.href = '/login', 1100);
-    } catch (err) { message('register-msg', err.message); }
+    } catch (err) {
+      message('register-msg', err.message);
+      if (btn) btn.disabled = false;
+    }
   });
 }
 

@@ -5,7 +5,9 @@
    remain 100% untouched.
    ============================================================ */
 
-.adm-shell {
+.adm-shell,
+.adm-modal-backdrop,
+.adm-toast-wrap {
   --adm-teal: #1d4052;
   --adm-teal-deep: #153140;
   --adm-teal-mid: #3a6073;
@@ -27,7 +29,9 @@
   --adm-red-bg: #fdece6;
   --adm-shadow: 0 6px 22px rgba(22, 48, 61, 0.06);
   --adm-shadow-md: 0 14px 36px rgba(22, 48, 61, 0.12);
+}
 
+.adm-shell {
   display: flex;
   min-height: 100vh;
   background: linear-gradient(155deg, #ebf2f8 0%, #dfeaf3 100%);

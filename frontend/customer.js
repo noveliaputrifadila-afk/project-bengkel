@@ -39,7 +39,8 @@
     info: '<circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/>',
     arrow: '<path d="M5 12h14m-6-6 6 6-6 6"/>',
     search: '<circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/>',
-    home: '<path d="m3 10 9-7 9 7v11a2 2 0 0 1-2 2h-4a1 1 0 0 1-1-1v-6h-4v6a1 1 0 0 1-1 1H5a2 2 0 0 1-2-2Z"/>'
+    home: '<path d="m3 10 9-7 9 7v11a2 2 0 0 1-2 2h-4a1 1 0 0 1-1-1v-6h-4v6a1 1 0 0 1-1 1H5a2 2 0 0 1-2-2Z"/>',
+    camera: '<path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2Z"/><circle cx="12" cy="13" r="4"/>'
   };
 
   const ico = name =>
@@ -182,6 +183,52 @@
     return `${v.plate_number} — ${v.brand} ${v.model || ''}`.trim();
   }
 
+  function compressAvatarFile(file) {
+    return new Promise((resolve, reject) => {
+      if (!file || !String(file.type || '').startsWith('image/')) {
+        return reject(new Error('Pilih file gambar PNG, JPG, atau WEBP.'));
+      }
+      const reader = new FileReader();
+      reader.onerror = () => reject(new Error('Gagal membaca file gambar.'));
+      reader.onload = () => {
+        const img = new Image();
+        img.onerror = () => reject(new Error('File gambar tidak dapat diproses.'));
+        img.onload = () => {
+          const size = 320;
+          const canvas = document.createElement('canvas');
+          canvas.width = size;
+          canvas.height = size;
+          const ctx = canvas.getContext('2d');
+          const minSide = Math.min(img.width, img.height);
+          const sx = (img.width - minSide) / 2;
+          const sy = (img.height - minSide) / 2;
+          ctx.drawImage(img, sx, sy, minSide, minSide, 0, 0, size, size);
+          resolve(canvas.toDataURL('image/jpeg', 0.86));
+        };
+        img.src = reader.result;
+      };
+      reader.readAsDataURL(file);
+    });
+  }
+
+  async function saveCustomerAvatar(avatarUrl) {
+    const res = await cstApi('/auth/avatar', {
+      method: 'PUT',
+      body: JSON.stringify({ avatarUrl })
+    });
+    const nextUrl = res.avatarUrl || null;
+    if (S.authUser) S.authUser.avatarUrl = nextUrl;
+    if (S.customer) S.customer.avatarUrl = nextUrl;
+    const stored = getUser() || {};
+    localStorage.setItem('bk_user', JSON.stringify({ ...stored, avatarUrl: nextUrl }));
+    toast(res.message || 'Foto profil diperbarui.', 'ok');
+    renderShell();
+  }
+
+  function avatarInnerHtml(avatarUrl, initials, cls = 'cst-avatar-img') {
+    return avatarUrl ? `<img class="${cls}" src="${esc(avatarUrl)}" alt="Foto Profil">` : esc(initials);
+  }
+
   async function loadAllData(showToast = false) {
     S.loading = true;
     S.error = '';
@@ -201,10 +248,12 @@
       S.orders = ordRes.orders || [];
       S.notifications = notifRes.notifications || [];
 
-      if (S.customer?.name) {
-        const stored = getUser() || {};
-        localStorage.setItem('bk_user', JSON.stringify({ ...stored, name: S.customer.name }));
-      }
+      const stored = getUser() || {};
+      localStorage.setItem('bk_user', JSON.stringify({
+        ...stored,
+        name: S.customer?.name || S.authUser?.name || stored.name,
+        avatarUrl: S.authUser?.avatarUrl ?? S.customer?.avatarUrl ?? null
+      }));
 
       // Sinkronkan draft booking dari sessionStorage jika berasal dari halaman publik
       const savedSvc = sessionStorage.getItem('bk_service');
@@ -238,6 +287,7 @@
     const activeMenu = MENU.find(m => m.id === S.tab) || MENU[0];
     const displayName = S.customer?.name || S.authUser?.name || getUser()?.name || 'Pelanggan';
     const displayEmail = S.authUser?.email || getUser()?.email || '';
+    const avatarUrl = S.authUser?.avatarUrl || S.customer?.avatarUrl || getUser()?.avatarUrl || null;
     const initials = displayName.split(' ').map(w => w[0]).join('').slice(0, 2).toUpperCase() || 'PL';
     const unreadCount = S.notifications.filter(n => !n.is_read).length;
     const topHeading = S.tab === 'dashboard' ? `Welcome ${displayName} !` : activeMenu.title;
@@ -247,7 +297,11 @@
         <div class="cst-overlay" id="cst-overlay"></div>
         <aside class="cst-sidebar" aria-label="Menu Dashboard Pelanggan">
           <div class="cst-side-profile">
-            <div class="cst-profile-ring"><span class="cst-avatar">${esc(initials)}</span></div>
+            <div class="cst-profile-ring">
+              <span class="cst-avatar">${avatarInnerHtml(avatarUrl, initials)}</span>
+              <button type="button" class="cst-avatar-edit" id="cst-avatar-trigger" title="Ganti Foto Profil" aria-label="Ganti Foto Profil">${ico('camera')}</button>
+              <input type="file" id="cst-avatar-file" accept="image/png,image/jpeg,image/webp" hidden>
+            </div>
             <div class="cst-side-user-info">
               <strong>${esc(displayName)}</strong>
               <small>${esc(displayEmail)}</small>
@@ -324,6 +378,20 @@
 
     document.getElementById('cst-top-notif')?.addEventListener('click', () => switchTab('notifications'));
     document.getElementById('cst-refresh-btn')?.addEventListener('click', () => loadAllData(true));
+    document.getElementById('cst-avatar-trigger')?.addEventListener('click', () => {
+      document.getElementById('cst-avatar-file')?.click();
+    });
+    document.getElementById('cst-avatar-file')?.addEventListener('change', async e => {
+      const file = e.target.files?.[0];
+      e.target.value = '';
+      if (!file) return;
+      try {
+        const dataUrl = await compressAvatarFile(file);
+        await saveCustomerAvatar(dataUrl);
+      } catch (err) {
+        toast(err.message, 'err');
+      }
+    });
 
     document.getElementById('cst-logout-btn')?.addEventListener('click', () => {
       localStorage.clear();
@@ -1237,6 +1305,9 @@
   function renderProfile(view) {
     const authU = S.authUser || getUser() || {};
     const cust = S.customer || {};
+    const displayName = cust.name || authU.name || 'Pelanggan';
+    const avatarUrl = authU.avatarUrl || cust.avatarUrl || null;
+    const initials = displayName.split(' ').map(w => w[0]).join('').slice(0, 2).toUpperCase() || 'PL';
 
     view.innerHTML = `
       <div class="cst-grid-equal">
@@ -1244,7 +1315,18 @@
           <div class="cst-card-head">
             <div>
               <h2>Informasi Profil & Akun</h2>
-              <p>Perbarui data diri Anda agar bengkel mudah menghubungi saat servis berlangsung.</p>
+              <p>Perbarui foto profil dan data diri Anda agar bengkel mudah menghubungi saat servis berlangsung.</p>
+            </div>
+          </div>
+          <div class="cst-avatar-card-row">
+            <div class="cst-avatar-preview">${avatarInnerHtml(avatarUrl, initials, '')}</div>
+            <div class="cst-avatar-meta">
+              <strong>Foto Profil Pelanggan</strong>
+              <small>Format PNG, JPG, atau WEBP. Otomatis dipotong bulat rapi.</small>
+            </div>
+            <div class="cst-avatar-btns">
+              <button type="button" class="cst-btn cst-btn-outline cst-btn-sm" id="cp-avatar-pick">${ico('camera')} ${avatarUrl ? 'Ganti Foto' : 'Upload Foto'}</button>
+              ${avatarUrl ? `<button type="button" class="cst-btn cst-btn-danger cst-btn-sm" id="cp-avatar-del">${ico('trash')} Hapus</button>` : ''}
             </div>
           </div>
           <div class="cst-account-strip">
@@ -1295,6 +1377,18 @@
           </form>
         </section>
       </div>`;
+
+    document.getElementById('cp-avatar-pick')?.addEventListener('click', () => {
+      document.getElementById('cst-avatar-file')?.click();
+    });
+
+    document.getElementById('cp-avatar-del')?.addEventListener('click', async () => {
+      try {
+        await saveCustomerAvatar(null);
+      } catch (err) {
+        toast(err.message, 'err');
+      }
+    });
 
     document.getElementById('cst-profile-form')?.addEventListener('submit', async e => {
       e.preventDefault();

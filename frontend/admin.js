@@ -44,7 +44,8 @@
     x: '<path d="M18 6 6 18M6 6l12 12"/>',
     download: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/>',
     info: '<circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/>',
-    search: '<circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/>'
+    search: '<circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/>',
+    camera: '<path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2Z"/><circle cx="12" cy="13" r="4"/>'
   };
 
   const ico = name =>
@@ -202,6 +203,51 @@
     };
   }
 
+  function compressAvatarFile(file) {
+    return new Promise((resolve, reject) => {
+      if (!file || !String(file.type || '').startsWith('image/')) {
+        return reject(new Error('Pilih file gambar PNG, JPG, atau WEBP.'));
+      }
+      const reader = new FileReader();
+      reader.onerror = () => reject(new Error('Gagal membaca file gambar.'));
+      reader.onload = () => {
+        const img = new Image();
+        img.onerror = () => reject(new Error('File gambar tidak dapat diproses.'));
+        img.onload = () => {
+          const size = 320;
+          const canvas = document.createElement('canvas');
+          canvas.width = size;
+          canvas.height = size;
+          const ctx = canvas.getContext('2d');
+          const minSide = Math.min(img.width, img.height);
+          const sx = (img.width - minSide) / 2;
+          const sy = (img.height - minSide) / 2;
+          ctx.drawImage(img, sx, sy, minSide, minSide, 0, 0, size, size);
+          resolve(canvas.toDataURL('image/jpeg', 0.86));
+        };
+        img.src = reader.result;
+      };
+      reader.readAsDataURL(file);
+    });
+  }
+
+  async function saveAdminAvatar(avatarUrl) {
+    const res = await admApi('/auth/avatar', {
+      method: 'PUT',
+      body: JSON.stringify({ avatarUrl })
+    });
+    const nextUrl = res.avatarUrl || null;
+    if (S.profile) S.profile.avatarUrl = nextUrl;
+    const stored = getUser() || {};
+    localStorage.setItem('bk_user', JSON.stringify({ ...stored, avatarUrl: nextUrl }));
+    toast(res.message || 'Foto profil admin diperbarui.', 'ok');
+    renderShell();
+  }
+
+  function avatarHtml(avatarUrl, initials, cls = 'adm-avatar-img') {
+    return avatarUrl ? `<img class="${cls}" src="${esc(avatarUrl)}" alt="Foto Profil">` : esc(initials);
+  }
+
   async function loadAllData(showNotif = false) {
     try {
       const [meRes, ordRes, svcRes, custRes, notifRes] = await Promise.all([
@@ -214,7 +260,12 @@
       S.profile = meRes.user || getUser();
       if (S.profile) {
         const stored = getUser() || {};
-        localStorage.setItem('bk_user', JSON.stringify({ ...stored, name: S.profile.name, email: S.profile.email }));
+        localStorage.setItem('bk_user', JSON.stringify({
+          ...stored,
+          name: S.profile.name,
+          email: S.profile.email,
+          avatarUrl: S.profile.avatarUrl ?? null
+        }));
       }
       S.orders = ordRes.orders || [];
       S.services = svcRes.services || [];
@@ -233,6 +284,7 @@
     const unreadCount = S.notifications.filter(n => !n.is_read).length;
     const adminName = S.profile?.name || getUser()?.name || 'Admin Servora';
     const adminEmail = S.profile?.email || getUser()?.email || 'admin@servora.id';
+    const avatarUrl = S.profile?.avatarUrl || getUser()?.avatarUrl || null;
     const initials = adminName.split(' ').map(w => w[0]).join('').slice(0, 2).toUpperCase() || 'AD';
     const topHeading = S.tab === 'overview' ? `Welcome ${adminName} !` : activeMenu.title;
 
@@ -241,7 +293,11 @@
         <div class="adm-overlay" id="adm-overlay"></div>
         <aside class="adm-sidebar" aria-label="Navigasi Admin">
           <div class="adm-side-profile">
-            <div class="adm-profile-ring"><span class="adm-avatar">${esc(initials)}</span></div>
+            <div class="adm-profile-ring">
+              <span class="adm-avatar">${avatarHtml(avatarUrl, initials)}</span>
+              <button type="button" class="adm-avatar-edit" id="adm-avatar-trigger" title="Ganti Foto Profil" aria-label="Ganti Foto Profil">${ico('camera')}</button>
+              <input type="file" id="adm-avatar-file" accept="image/png,image/jpeg,image/webp" hidden>
+            </div>
             <div class="adm-side-user-info">
               <strong>${esc(adminName)}</strong>
               <small>${esc(adminEmail)}</small>
@@ -325,6 +381,20 @@
     });
 
     document.getElementById('adm-refresh-btn')?.addEventListener('click', () => loadAllData(true));
+    document.getElementById('adm-avatar-trigger')?.addEventListener('click', () => {
+      document.getElementById('adm-avatar-file')?.click();
+    });
+    document.getElementById('adm-avatar-file')?.addEventListener('change', async e => {
+      const file = e.target.files?.[0];
+      e.target.value = '';
+      if (!file) return;
+      try {
+        const dataUrl = await compressAvatarFile(file);
+        await saveAdminAvatar(dataUrl);
+      } catch (err) {
+        toast(err.message, 'err');
+      }
+    });
     document.getElementById('adm-logout-btn')?.addEventListener('click', () => {
       localStorage.clear();
       location.href = '/login';
@@ -1060,15 +1130,19 @@
             </tr>
           </thead>
           <tbody>
-            ${list.map(c => `<tr>
-              <td class="adm-nowrap"><strong>${esc(c.name)}</strong><span class="adm-sub">ID #${c.id}</span></td>
+            ${list.map(c => {
+              const cInitials = String(c.name || 'PL').split(' ').map(w => w[0]).join('').slice(0, 2).toUpperCase() || 'PL';
+              const cAvatar = c.avatar_url || c.avatarUrl || null;
+              return `<tr>
+              <td class="adm-nowrap"><div class="adm-cust-cell"><span class="adm-cust-mini-avatar">${avatarHtml(cAvatar, cInitials, '')}</span><div><strong>${esc(c.name)}</strong><span class="adm-sub">ID #${c.id}</span></div></div></td>
               <td>${esc(c.email)}</td>
               <td class="adm-nowrap">${esc(c.phone || '-')}</td>
               <td class="adm-nowrap">${fmtDateOnly(c.created_at)}</td>
               <td class="adm-nowrap">${(c.vehicles || []).length} motor</td>
               <td class="adm-nowrap"><strong>${bookingCountMap[String(c.id)] || 0}</strong> booking</td>
               <td class="adm-nowrap"><button type="button" class="adm-btn adm-btn-outline adm-btn-xs" data-view-cust="${c.id}">${ico('eye')} Detail</button></td>
-            </tr>`).join('')}
+            </tr>`;
+            }).join('')}
           </tbody>
         </table></div>` : '<p class="empty">Belum ada data pelanggan yang cocok.</p>'}
       </section>`;
@@ -1466,6 +1540,10 @@
      ============================================================ */
   function renderSettings(container) {
     const p = S.profile || getUser() || {};
+    const adminName = p.name || 'Admin Servora';
+    const avatarUrl = p.avatarUrl || null;
+    const initials = adminName.split(' ').map(w => w[0]).join('').slice(0, 2).toUpperCase() || 'AD';
+
     container.innerHTML = `
       <section class="adm-grid-equal">
         <div class="adm-card">
@@ -1473,6 +1551,17 @@
             <div>
               <h2>Informasi Profil Admin</h2>
               <p>Data aktual dari layanan autentikasi Customer & Vehicle Service.</p>
+            </div>
+          </div>
+          <div class="adm-avatar-card-row">
+            <div class="adm-avatar-preview">${avatarHtml(avatarUrl, initials, '')}</div>
+            <div class="adm-avatar-meta">
+              <strong>Foto Profil Admin</strong>
+              <small>Format PNG, JPG, atau WEBP. Otomatis dipotong bulat rapi.</small>
+            </div>
+            <div class="adm-avatar-btns">
+              <button type="button" class="adm-btn adm-btn-outline adm-btn-xs" id="adm-set-avatar-pick">${ico('camera')} ${avatarUrl ? 'Ganti Foto' : 'Upload Foto'}</button>
+              ${avatarUrl ? `<button type="button" class="adm-btn adm-btn-danger adm-btn-xs" id="adm-set-avatar-del">${ico('trash')} Hapus</button>` : ''}
             </div>
           </div>
           <div class="adm-detail-grid" style="margin-bottom:20px">
@@ -1509,13 +1598,24 @@
               <label for="adm-cnf-pwd">Konfirmasi Password Baru</label>
               ${window.pwdField('<input id="adm-cnf-pwd" type="password" minlength="8" required placeholder="Ulangi password baru">', 'adm-cnf-pwd')}
             </div>
-            <div class="adm-actions" style="justify-content:space-between;margin-top:16px">
+            <div class="adm-actions" style="margin-top:16px">
               <button type="submit" class="adm-btn adm-btn-primary">${ico('check')} Perbarui Password</button>
-              <button type="button" class="adm-btn adm-btn-danger" id="adm-set-logout">${ico('logout')} Keluar</button>
             </div>
           </form>
         </div>
       </section>`;
+
+    document.getElementById('adm-set-avatar-pick')?.addEventListener('click', () => {
+      document.getElementById('adm-avatar-file')?.click();
+    });
+
+    document.getElementById('adm-set-avatar-del')?.addEventListener('click', async () => {
+      try {
+        await saveAdminAvatar(null);
+      } catch (err) {
+        toast(err.message, 'err');
+      }
+    });
 
     document.getElementById('adm-profile-form')?.addEventListener('submit', async e => {
       e.preventDefault();
@@ -1545,11 +1645,6 @@
       } catch (err) {
         toast(err.message, 'err');
       }
-    });
-
-    document.getElementById('adm-set-logout')?.addEventListener('click', () => {
-      localStorage.clear();
-      location.href = '/login';
     });
   }
 

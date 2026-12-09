@@ -1,10 +1,11 @@
 const express = require('express');
+const crypto = require('crypto');
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const mysql = require('mysql2/promise');
 
 const app = express();
-app.use(express.json());
+app.use(express.json({ limit: '5mb' }));
 let db;
 
 async function pool() {
@@ -61,6 +62,10 @@ async function init() {
   if (!cols.length) {
     await db.query(`ALTER TABLE users ADD COLUMN name VARCHAR(150) NULL`);
   }
+  const [avatarCols] = await db.query(`SHOW COLUMNS FROM users LIKE 'avatar_url'`);
+  if (!avatarCols.length) {
+    await db.query(`ALTER TABLE users ADD COLUMN avatar_url MEDIUMTEXT NULL`);
+  }
   await db.query(`CREATE TABLE IF NOT EXISTS customers(
     id BIGINT AUTO_INCREMENT PRIMARY KEY,
     user_id BIGINT NOT NULL UNIQUE,
@@ -78,6 +83,15 @@ async function init() {
     production_year INT,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     FOREIGN KEY(customer_id) REFERENCES customers(id) ON DELETE CASCADE
+  )`);
+  await db.query(`CREATE TABLE IF NOT EXISTS password_resets(
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    user_id BIGINT NOT NULL,
+    token_hash VARCHAR(128) NOT NULL,
+    expires_at DATETIME NOT NULL,
+    used_at DATETIME NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY(user_id) REFERENCES users(id) ON DELETE CASCADE
   )`);
   const email = process.env.ADMIN_EMAIL || 'admin@bengkelku.local';
   const [a] = await db.query('SELECT id FROM users WHERE email=?', [email]);
@@ -160,7 +174,8 @@ app.post('/api/auth/login', async (req, res) => {
       email: u.email,
       role: u.role,
       customerId: u.customer_id || null,
-      name: displayName
+      name: displayName,
+      avatarUrl: u.avatar_url || null
     };
     const token = jwt.sign(
       { userId: u.id, email: u.email, role: u.role, customerId: u.customer_id || null },
@@ -176,7 +191,7 @@ app.post('/api/auth/login', async (req, res) => {
 
 app.get('/api/auth/me', auth, async (req, res) => {
   const [r] = await db.query(
-    'SELECT u.id,u.email,u.role,u.created_at,u.name admin_name,c.id customerId,c.name customer_name FROM users u LEFT JOIN customers c ON c.user_id=u.id WHERE u.id=?',
+    'SELECT u.id,u.email,u.role,u.created_at,u.name admin_name,u.avatar_url,c.id customerId,c.name customer_name FROM users u LEFT JOIN customers c ON c.user_id=u.id WHERE u.id=?',
     [req.user.userId]
   );
   if (!r.length) return res.status(404).json({ message: 'Akun tidak ditemukan.' });
@@ -188,9 +203,32 @@ app.get('/api/auth/me', auth, async (req, res) => {
       role: row.role,
       customerId: row.customerId || null,
       name: row.customer_name || row.admin_name || 'Admin Servora',
+      avatarUrl: row.avatar_url || null,
       createdAt: row.created_at
     }
   });
+});
+
+app.put('/api/auth/avatar', auth, async (req, res) => {
+  try {
+    const raw = req.body.avatarUrl;
+    if (raw === null || raw === '') {
+      await db.query('UPDATE users SET avatar_url=NULL WHERE id=?', [req.user.userId]);
+      return res.json({ message: 'Foto profil berhasil dihapus.', avatarUrl: null });
+    }
+    const clean = String(raw || '').trim();
+    if (!/^data:image\/(png|jpeg|jpg|webp);base64,[A-Za-z0-9+/=]+$/.test(clean)) {
+      return res.status(400).json({ message: 'Format gambar tidak didukung. Gunakan file PNG, JPG, atau WEBP.' });
+    }
+    if (clean.length > 2 * 1024 * 1024) {
+      return res.status(400).json({ message: 'Ukuran foto profil terlalu besar (maksimal 2 MB).' });
+    }
+    await db.query('UPDATE users SET avatar_url=? WHERE id=?', [clean, req.user.userId]);
+    res.json({ message: 'Foto profil berhasil diperbarui.', avatarUrl: clean });
+  } catch (e) {
+    console.error(e);
+    res.status(500).json({ message: 'Gagal menyimpan foto profil.' });
+  }
 });
 
 app.put('/api/auth/profile', auth, roles('ADMIN'), async (req, res) => {
@@ -225,10 +263,74 @@ app.put('/api/auth/password', auth, async (req, res) => {
   }
 });
 
+app.post('/api/auth/forgot-password', async (req, res) => {
+  try {
+    const cleanEmail = String(req.body.email || '').trim().toLowerCase();
+    if (!EMAIL_REGEX.test(cleanEmail)) {
+      return res.status(400).json({ message: 'Format email tidak valid. Contoh: nama@email.com.' });
+    }
+    const [rows] = await db.query('SELECT id,is_active FROM users WHERE email=?', [cleanEmail]);
+    const u = rows[0];
+    if (!u || !u.is_active) {
+      return res.status(404).json({ message: 'Email tidak ditemukan atau akun tidak aktif.' });
+    }
+    const code = String(crypto.randomInt(100000, 1000000));
+    const tokenHash = crypto.createHash('sha256').update(code).digest('hex');
+    await db.query('UPDATE password_resets SET used_at=NOW() WHERE user_id=? AND used_at IS NULL', [u.id]);
+    await db.query(
+      'INSERT INTO password_resets(user_id,token_hash,expires_at) VALUES(?,?,DATE_ADD(NOW(), INTERVAL 15 MINUTE))',
+      [u.id, tokenHash]
+    );
+    res.json({
+      message: 'Kode verifikasi reset password berhasil dibuat (berlaku 15 menit).',
+      resetCode: code,
+      expiresInMinutes: 15
+    });
+  } catch (e) {
+    console.error('Forgot password error:', e.message);
+    res.status(500).json({ message: 'Gagal memproses permintaan reset password.' });
+  }
+});
+
+app.post('/api/auth/reset-password', async (req, res) => {
+  try {
+    const cleanEmail = String(req.body.email || '').trim().toLowerCase();
+    const code = String(req.body.code || '').trim();
+    const newPassword = String(req.body.newPassword || '');
+    if (!EMAIL_REGEX.test(cleanEmail) || !code || !newPassword) {
+      return res.status(400).json({ message: 'Email, kode reset, dan password baru wajib diisi.' });
+    }
+    if (newPassword.length < 8) {
+      return res.status(400).json({ message: 'Password baru minimal 8 karakter.' });
+    }
+    const [users] = await db.query('SELECT id,is_active FROM users WHERE email=?', [cleanEmail]);
+    const u = users[0];
+    if (!u || !u.is_active) {
+      return res.status(404).json({ message: 'Akun tidak ditemukan.' });
+    }
+    const tokenHash = crypto.createHash('sha256').update(code).digest('hex');
+    const [resets] = await db.query(
+      'SELECT id FROM password_resets WHERE user_id=? AND token_hash=? AND used_at IS NULL AND expires_at > NOW() ORDER BY id DESC LIMIT 1',
+      [u.id, tokenHash]
+    );
+    if (!resets.length) {
+      return res.status(400).json({ message: 'Kode verifikasi tidak valid atau sudah kedaluwarsa.' });
+    }
+    const hash = await bcrypt.hash(newPassword, 10);
+    await db.query('UPDATE users SET password_hash=? WHERE id=?', [hash, u.id]);
+    await db.query('UPDATE password_resets SET used_at=NOW() WHERE id=?', [resets[0].id]);
+    res.json({ message: 'Password berhasil direset. Silakan masuk dengan password baru.' });
+  } catch (e) {
+    console.error('Reset password error:', e.message);
+    res.status(500).json({ message: 'Gagal mereset password.' });
+  }
+});
+
 app.get('/api/customers/me', auth, roles('CUSTOMER'), async (req, res) => {
-  const [r] = await db.query('SELECT id,name,phone,address FROM customers WHERE id=?', [
-    req.user.customerId
-  ]);
+  const [r] = await db.query(
+    'SELECT c.id,c.name,c.phone,c.address,u.avatar_url avatarUrl FROM customers c JOIN users u ON u.id=c.user_id WHERE c.id=?',
+    [req.user.customerId]
+  );
   res.json({ customer: r[0] || null });
 });
 
@@ -248,7 +350,7 @@ app.put('/api/customers/me', auth, roles('CUSTOMER'), async (req, res) => {
 app.get('/api/customers', auth, roles('ADMIN'), async (_req, res) => {
   try {
     const [customers] = await db.query(`
-      SELECT c.id, c.user_id, c.name, u.email, c.phone, c.address, u.is_active, u.created_at
+      SELECT c.id, c.user_id, c.name, u.email, u.avatar_url, c.phone, c.address, u.is_active, u.created_at
       FROM customers c
       JOIN users u ON u.id = c.user_id
       WHERE u.role = 'CUSTOMER'
@@ -331,7 +433,7 @@ app.post('/api/customers', auth, roles('ADMIN'), async (req, res) => {
 app.get('/api/customers/:id', auth, roles('ADMIN'), async (req, res) => {
   try {
     const [rows] = await db.query(
-      `SELECT c.id, c.user_id, c.name, u.email, c.phone, c.address, u.is_active, u.created_at
+      `SELECT c.id, c.user_id, c.name, u.email, u.avatar_url, c.phone, c.address, u.is_active, u.created_at
        FROM customers c
        JOIN users u ON u.id = c.user_id
        WHERE c.id = ? AND u.role = 'CUSTOMER'`,

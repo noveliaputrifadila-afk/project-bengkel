@@ -82,16 +82,23 @@ function brandMark(light = false) {
   return `<a class="brand ${light ? 'brand-light' : ''}" href="/"><img class="brand-logo" src="${LOGO}" alt="Logo Servora"><span>Serv<span class="brand-accent">ora</span></span></a>`;
 }
 
-function header() {
+function header(heroMode = false) {
   const dash = user()?.role === 'ADMIN' ? '/admin/dashboard' : '/customer/dashboard';
-  return `<header class="navbar"><div class="container nav-inner">
-    ${brandMark()}
+  return `<header class="navbar ${heroMode ? 'navbar-hero' : ''}"><div class="container nav-inner">
+    ${brandMark(heroMode)}
     <nav class="nav-links" id="nav-links">
-      <a href="/">Beranda</a><a href="/#services">Layanan</a><a href="/#about">Tentang Kami</a><a href="/#faq">FAQ</a>
+      <a href="/">Beranda</a>
+      <a href="/#about">Tentang Kami</a>
+      <a href="/#services">Layanan</a>
+      <a href="/#proses">Alur Servis</a>
+      <a href="/#location">Lokasi</a>
+      <a href="/#videos">Video</a>
+      <a href="/#testimonials">Testimoni</a>
+      <a href="/#faq">FAQ</a>
       ${user() ? `<a href="${dash}">Dashboard</a>` : ''}
     </nav>
     <div class="nav-actions">
-      ${user() ? `<a href="#" id="logout" class="btn btn-quiet btn-sm">Keluar</a>` : `<a href="/login" class="btn btn-quiet btn-sm">Masuk</a>`}
+      ${user() ? `<a href="#" id="logout" class="btn btn-quiet btn-sm">Keluar</a>` : ''}
       <a href="${bookingHref()}" data-book class="btn btn-primary btn-sm">Booking Servis ${icon('arrow')}</a>
     </div>
     <button class="nav-toggle" id="nav-toggle" aria-label="Buka menu">${icon('menu')}</button>
@@ -122,7 +129,17 @@ function bindHeader() {
   const toggle = document.getElementById('nav-toggle');
   const links = document.getElementById('nav-links');
   toggle?.addEventListener('click', () => links?.classList.toggle('open'));
+  links?.querySelectorAll('a').forEach(a => a.addEventListener('click', () => links.classList.remove('open')));
   document.querySelectorAll('[data-book]').forEach(a => a.addEventListener('click', () => sessionStorage.setItem('bk_next', 'booking')));
+
+  const heroNav = document.querySelector('.navbar-hero');
+  if (heroNav) {
+    const syncNav = () => heroNav.classList.toggle('is-scrolled', window.scrollY > 40);
+    window.removeEventListener('scroll', window.__heroNavScroll);
+    window.__heroNavScroll = syncNav;
+    window.addEventListener('scroll', syncNav, { passive: true });
+    syncNav();
+  }
 }
 
 function message(id, text, ok = false) {
@@ -184,7 +201,7 @@ function bindVideoAutoplay() {
     videos.forEach(v => {
       const r = v.getBoundingClientRect();
       const visible = r.bottom > vh * 0.15 && r.top < vh * 0.85 && r.right > 0 && r.left < vw;
-      if (visible) v.play().catch(() => {});
+      if (visible) v.play().catch(() => { });
       else v.pause();
     });
   };
@@ -216,12 +233,13 @@ function bindReveal() {
 async function home() {
   const next = new URLSearchParams(location.search).get('next');
   if (next) sessionStorage.setItem('bk_next', next);
-  app.innerHTML = `${header()}<main>
+  app.innerHTML = `${header(true)}<main>
     <section class="hero">
-      <div class="hero-glow"></div>
+      <div class="hero-photo-bg" aria-hidden="true"></div>
+      <div class="hero-glow" aria-hidden="true"></div>
       <div class="container hero-grid">
         <div class="hero-copy">
-          <span class="badge badge-light">${icon('spark')} SELAMAT DATANG DI SERVORA</span>
+          <span class="hero-kicker">SELAMAT DATANG DI SERVORA</span>
           <h1>Kami tidak hanya servis motor — <em>kami rawat setiap perjalanan Anda.</em></h1>
           <p class="lead">Lihat layanan bengkel, ketahui estimasi biaya, dan ajukan booking servis dengan mudah. Semua status pengerjaan bisa Anda pantau dari satu dashboard.</p>
           <div class="actions">
@@ -312,7 +330,6 @@ async function home() {
             <p class="step-copy">Setelah pengerjaan selesai, status servis diperbarui dan pelanggan mendapatkan informasi bahwa kendaraan telah siap diambil.</p>
           </article>
         </div>
-        <div class="section-foot reveal"><a class="text-link" href="${bookingHref()}" data-book>Mulai booking servis ${icon('arrow')}</a></div>
       </div>
     </section>
 
@@ -363,7 +380,6 @@ async function home() {
           <span class="badge">KENAPA SERVORA</span>
           <h2>Lebih dari sekadar bengkel — mitra perjalanan Anda.</h2>
           <p class="lead">Kami percaya servis yang baik bukan hanya soal memperbaiki motor, tetapi memberikan rasa tenang setiap kali Anda berkendara.</p>
-          <a class="text-link" href="${bookingHref()}" data-book>Booking sekarang ${icon('arrow')}</a>
         </div>
         <div class="why-cards">
           <article class="feature">${icon('wrench')}<div><h3>Perawatan Personal</h3><p>Layanan disesuaikan dengan kondisi dan kebutuhan motor Anda.</p></div></article>
@@ -496,22 +512,169 @@ async function home() {
   });
 }
 
-function authLayout(title, subtitle, form, switchText) {
-  return `${header()}<main class="auth-wrap"><div class="container auth-grid">
-    <aside class="auth-aside"><div class="auth-aside-inner"><img src="${LOGO}" alt="Logo Servora"><h2>Perjalanan yang lebih tenang dimulai dari servis yang tepat.</h2><p>Booking, pantau status, dan simpan riwayat servis motor Anda dalam satu tempat.</p><div class="auth-points"><span>${icon('check')} Estimasi biaya transparan</span><span>${icon('check')} Jadwal fleksibel</span><span>${icon('check')} Notifikasi real-time</span></div></div></aside>
-    <section class="auth-card"><div class="auth-logo"><img src="${LOGO}" alt="Logo Servora"><strong>Servora</strong></div><h2>${title}</h2><p class="sub">${subtitle}</p>${form}<p class="auth-switch">${switchText}</p></section>
-  </div></main>${footer()}`;
+const AUTH_SLIDES = [
+  { type: 'video', src: '/assets/login/cinematic-1.mp4', title: 'Rasakan Perjalanannya', sub: 'Servis rapi, perjalanan jadi lebih tenang' },
+  { type: 'video', src: '/assets/login/ride-1.mp4', title: 'Siap untuk Jalan Berikutnya', sub: 'Motor prima, kapan pun kamu butuh' },
+  { type: 'video', src: '/assets/login/cinematic-2.mp4', title: 'Detail yang Dikerjakan Benar', sub: 'Ditangani teknisi berpengalaman' },
+  { type: 'video', src: '/assets/login/ride-2.mp4', title: 'Setiap Perjalanan Bermakna', sub: 'Kami jaga performa motor kesayanganmu' },
+  { type: 'video', src: '/assets/login/cinematic-3.mp4', title: 'Crafted for Riders', sub: 'Dari servis rutin sampai tuning performa' }
+];
+
+function bindAuthSlides() {
+  // Hentikan timer dari halaman auth sebelumnya agar tidak menumpuk.
+  clearInterval(window.__authSlideTimer);
+
+  const aside = document.getElementById('auth-aside');
+  if (!aside) return;
+  const slides = [...aside.querySelectorAll('[data-auth-slide]')];
+  const dots = [...aside.querySelectorAll('[data-auth-dot]')];
+  const midEl = aside.querySelector('.auth-aside-mid');
+  const titleEl = document.getElementById('auth-slide-title');
+  const subEl = document.getElementById('auth-slide-sub');
+  const ambientVideos = [...document.querySelectorAll('.auth-ambient video')];
+  let ambientSlot = 1;
+  if (!slides.length) return;
+  let idx = 0;
+  let timer = null;
+
+  const show = (next) => {
+    if (!document.body.contains(aside)) { clearInterval(timer); return; }
+    idx = (next + slides.length) % slides.length;
+    slides.forEach((el, i) => {
+      const active = i === idx;
+      el.classList.toggle('is-active', active);
+      const vid = el.querySelector('video');
+      if (vid) {
+        if (active) {
+          vid.currentTime = 0;
+          vid.play().catch(() => { });
+        } else {
+          // Biarkan video lama tetap berjalan selama crossfade, baru jeda setelahnya.
+          setTimeout(() => { if (!el.classList.contains('is-active')) vid.pause(); }, 950);
+        }
+      }
+    });
+    dots.forEach((dot, i) => dot.classList.toggle('is-active', i === idx));
+
+    // Teks judul & subjudul ikut berubah tiap slide, dengan animasi halus.
+    const s = AUTH_SLIDES[idx];
+    if (titleEl) titleEl.textContent = s.title;
+    if (subEl) subEl.textContent = s.sub;
+    if (midEl) {
+      midEl.classList.remove('is-changing');
+      void midEl.offsetWidth; // paksa reflow agar animasi bisa diputar ulang
+      midEl.classList.add('is-changing');
+    }
+
+    // Latar blur di belakang card ikut video yang sedang tampil.
+    if (ambientVideos.length >= 2) {
+      const src = slides[idx].querySelector('source')?.getAttribute('src');
+      const incoming = ambientVideos[1 - ambientSlot];
+      const outgoing = ambientVideos[ambientSlot];
+      if (src && incoming.getAttribute('src') !== src) {
+        incoming.src = src;
+        incoming.load();
+      }
+      incoming.play().catch(() => { });
+      incoming.classList.add('is-active');
+      outgoing.classList.remove('is-active');
+      setTimeout(() => { if (!outgoing.classList.contains('is-active')) outgoing.pause(); }, 1150);
+      ambientSlot = 1 - ambientSlot;
+    }
+  };
+
+  const schedule = () => {
+    clearInterval(timer);
+    timer = setInterval(() => show(idx + 1), 6000);
+    window.__authSlideTimer = timer;
+  };
+
+  dots.forEach(dot => dot.addEventListener('click', () => {
+    show(Number(dot.dataset.authDot));
+    schedule();
+  }));
+
+  show(0);
+  schedule();
 }
 
-function login() {
+function authLayout(title, subtitle, form, switchText) {
+  const media = AUTH_SLIDES.map((item, i) => {
+    const active = i === 0 ? ' is-active' : '';
+    if (item.type === 'video') {
+      return `<div class="auth-media-slide${active}" data-auth-slide="${i}">
+        <video muted loop playsinline preload="metadata" ${i === 0 ? 'autoplay' : ''}>
+          <source src="${esc(item.src)}" type="video/mp4">
+        </video>
+      </div>`;
+    }
+    return `<div class="auth-media-slide${active}" data-auth-slide="${i}"><img src="${esc(item.src)}" alt="Servora Workshop"></div>`;
+  }).join('');
+
+  const dots = AUTH_SLIDES.map((_, i) => `<button type="button" class="auth-dot${i === 0 ? ' is-active' : ''}" data-auth-dot="${i}" aria-label="Tampilkan media ${i + 1}"></button>`).join('');
+
+  return `<main class="auth-wrap">
+    <div class="auth-ambient" aria-hidden="true">
+      <video class="auth-ambient-video is-active" muted loop playsinline preload="auto" autoplay></video>
+      <video class="auth-ambient-video" muted loop playsinline preload="none"></video>
+    </div>
+    <div class="auth-shell">
+      <aside class="auth-aside" id="auth-aside">
+        <div class="auth-media" aria-hidden="true">${media}</div>
+        <div class="auth-aside-scrim"></div>
+        <div class="auth-aside-inner">
+          <div class="auth-aside-top">
+            <span class="auth-aside-kicker">Servora Workshop</span>
+          </div>
+          <div class="auth-aside-mid">
+            <h3 id="auth-slide-title">${esc(AUTH_SLIDES[0].title)}</h3>
+            <p class="auth-aside-note" id="auth-slide-sub">${esc(AUTH_SLIDES[0].sub)}</p>
+          </div>
+          <div class="auth-aside-foot">
+            <div class="auth-slide-dots" id="auth-slide-dots">${dots}</div>
+          </div>
+        </div>
+      </aside>
+      <section class="auth-card">
+        <div class="auth-card-top">
+          <a class="auth-brand" href="/"><img src="${LOGO}" alt="Logo Servora"><span>Serv<strong>ora</strong></span></a>
+          <a class="auth-home-pill" href="/">&#8592; Beranda</a>
+        </div>
+        <div class="auth-form-inner">
+          <div class="auth-card-head">
+            <h2>${title}</h2>
+            <p class="sub">${subtitle}</p>
+          </div>
+          ${form}
+          <div class="auth-divider"><span>atau</span></div>
+          <p class="auth-switch">${switchText}</p>
+          <div class="auth-trust-row" aria-label="Keunggulan Servora">
+            <span title="Teknisi Tersertifikasi">${icon('shield')}</span>
+            <span title="Booking Fleksibel">${icon('calendar')}</span>
+            <span title="Notifikasi Real-Time">${icon('bell')}</span>
+            <span title="Workshop Resmi">${icon('pin')}</span>
+          </div>
+        </div>
+      </section>
+    </div>
+  </main>`;
+}
+
+function login(prefillEmail = '', initialNotice = '') {
   const next = new URLSearchParams(location.search).get('next');
   if (next) sessionStorage.setItem('bk_next', next);
   const form = `<div id="login-msg"></div><form id="login-form">
-    <div class="form-group"><label for="email">Email</label><input id="email" type="email" autocomplete="username" placeholder="nama@email.com" required></div>
+    <div class="form-group"><label for="email">Email</label><input id="email" type="email" autocomplete="username" placeholder="nama@email.com" required value="${esc(prefillEmail)}"></div>
     <div class="form-group"><label for="password">Password</label>${window.pwdField('<input id="password" type="password" autocomplete="current-password" placeholder="Masukkan password Anda" required>', 'password')}</div>
-    <button class="btn btn-primary btn-block" type="submit">Masuk ${icon('arrow')}</button></form>`;
-  app.innerHTML = authLayout('Selamat datang kembali!', 'Masuk untuk melanjutkan ke akun Servora Anda.', form, 'Belum memiliki akun? <a href="/register">Daftar Sekarang</a>');
-  bindHeader();
+    <div class="auth-forgot-row"><button type="button" class="auth-forgot-link" id="open-forgot-btn">Lupa password?</button></div>
+    <button class="btn btn-auth-primary btn-block" type="submit">Masuk ${icon('arrow')}</button></form>`;
+  app.innerHTML = authLayout('Selamat Datang', 'Masuk untuk mengakses dashboard Servora Anda.', form, 'Belum memiliki akun? <a href="/register">Daftar Sekarang</a>', 'login');
+  bindAuthSlides();
+  if (initialNotice) message('login-msg', initialNotice, true);
+  document.getElementById('open-forgot-btn')?.addEventListener('click', () => {
+    const typed = document.getElementById('email')?.value.trim() || '';
+    renderForgotPassword(typed);
+  });
   document.getElementById('login-form').addEventListener('submit', async e => {
     e.preventDefault();
     const btn = e.target.querySelector('button[type="submit"]');
@@ -535,6 +698,93 @@ function login() {
   });
 }
 
+function renderForgotPassword(prefillEmail = '') {
+  const form = `<div id="forgot-msg"></div>
+    <form id="forgot-req-form">
+      <div class="form-group">
+        <label for="fp-email">Email Terdaftar</label>
+        <input id="fp-email" type="email" autocomplete="email" placeholder="nama@email.com" required value="${esc(prefillEmail)}">
+      </div>
+      <button class="btn btn-auth-primary btn-block" type="submit">Buat Kode Reset ${icon('arrow')}</button>
+    </form>
+    <div id="forgot-reset-wrap" class="hidden">
+      <div class="auth-reset-code-box" id="fp-code-banner"></div>
+      <form id="forgot-reset-form">
+        <div class="form-group">
+          <label for="fp-code">Kode Verifikasi</label>
+          <input id="fp-code" type="text" inputmode="numeric" maxlength="6" placeholder="Masukkan 6 digit kode" required>
+        </div>
+        <div class="form-group">
+          <label for="fp-new-pwd">Password Baru</label>
+          ${window.pwdField('<input id="fp-new-pwd" type="password" minlength="8" autocomplete="new-password" placeholder="Minimal 8 karakter" required>', 'fp-new-pwd')}
+        </div>
+        <div class="form-group">
+          <label for="fp-cnf-pwd">Konfirmasi Password Baru</label>
+          ${window.pwdField('<input id="fp-cnf-pwd" type="password" minlength="8" autocomplete="new-password" placeholder="Ulangi password baru" required>', 'fp-cnf-pwd')}
+        </div>
+        <button class="btn btn-auth-primary btn-block" type="submit">Simpan Password Baru ${icon('check')}</button>
+      </form>
+    </div>
+    <div class="auth-forgot-back"><button type="button" class="auth-back-link" id="back-to-login-btn">&#8592; Kembali ke halaman Masuk</button></div>`;
+  app.innerHTML = authLayout('Lupa Password', 'Masukkan email akun Anda untuk membuat kode reset password.', form, 'Belum memiliki akun? <a href="/register">Daftar Sekarang</a>');
+  bindAuthSlides();
+
+  let targetEmail = String(prefillEmail || '').trim().toLowerCase();
+
+  document.getElementById('back-to-login-btn')?.addEventListener('click', () => {
+    login(targetEmail);
+  });
+
+  document.getElementById('forgot-req-form')?.addEventListener('submit', async e => {
+    e.preventDefault();
+    const btn = e.target.querySelector('button[type="submit"]');
+    targetEmail = document.getElementById('fp-email').value.trim().toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(targetEmail)) {
+      return message('forgot-msg', 'Format email tidak valid. Contoh: nama@email.com.');
+    }
+    if (btn) btn.disabled = true;
+    try {
+      const d = await api('/auth/forgot-password', {
+        method: 'POST',
+        body: JSON.stringify({ email: targetEmail })
+      });
+      document.getElementById('forgot-msg').innerHTML = '';
+      document.getElementById('forgot-req-form').classList.add('hidden');
+      const wrap = document.getElementById('forgot-reset-wrap');
+      wrap.classList.remove('hidden');
+      document.getElementById('fp-code-banner').innerHTML = `
+        <span>Kode verifikasi untuk <strong>${esc(targetEmail)}</strong> (berlaku ${d.expiresInMinutes || 15} menit):</span>
+        <strong>${esc(d.resetCode)}</strong>`;
+      document.getElementById('fp-code').value = d.resetCode || '';
+    } catch (err) {
+      message('forgot-msg', err.message);
+      if (btn) btn.disabled = false;
+    }
+  });
+
+  document.getElementById('forgot-reset-form')?.addEventListener('submit', async e => {
+    e.preventDefault();
+    const btn = e.target.querySelector('button[type="submit"]');
+    const code = document.getElementById('fp-code').value.trim();
+    const newPassword = document.getElementById('fp-new-pwd').value;
+    const cnf = document.getElementById('fp-cnf-pwd').value;
+    if (newPassword !== cnf) {
+      return message('forgot-msg', 'Konfirmasi password baru tidak sama.');
+    }
+    if (btn) btn.disabled = true;
+    try {
+      const d = await api('/auth/reset-password', {
+        method: 'POST',
+        body: JSON.stringify({ email: targetEmail, code, newPassword })
+      });
+      login(targetEmail, d.message || 'Password berhasil direset. Silakan masuk.');
+    } catch (err) {
+      message('forgot-msg', err.message);
+      if (btn) btn.disabled = false;
+    }
+  });
+}
+
 function register() {
   const form = `<div id="register-msg"></div><form id="register-form">
     <div class="form-group"><label for="name">Nama lengkap</label><input id="name" required placeholder="Nama lengkap"></div>
@@ -542,9 +792,9 @@ function register() {
     <div class="form-group"><label for="phone">Nomor telepon</label><input id="phone" placeholder="08xxxxxxxxxx"></div>
     <div class="form-group"><label for="password">Password</label>${window.pwdField('<input id="password" type="password" minlength="8" required placeholder="Minimal 8 karakter">', 'password')}</div>
     <div class="form-group"><label for="confirm">Konfirmasi password</label>${window.pwdField('<input id="confirm" type="password" minlength="8" required placeholder="Ulangi password">', 'confirm')}</div>
-    <button class="btn btn-primary btn-block" type="submit">Daftar Sekarang ${icon('arrow')}</button></form>`;
-  app.innerHTML = authLayout('Daftar akun pelanggan', 'Buat akun untuk melakukan booking dan memantau servis kendaraan.', form, 'Sudah memiliki akun? <a href="/login">Masuk</a>');
-  bindHeader();
+    <button class="btn btn-auth-primary btn-block" type="submit">Daftar Sekarang ${icon('arrow')}</button></form>`;
+  app.innerHTML = authLayout('Buat Akun Baru', 'Daftar untuk booking servis dan memantau progres kendaraan.', form, 'Sudah memiliki akun? <a href="/login">Masuk</a>', 'register');
+  bindAuthSlides();
   document.getElementById('register-form').addEventListener('submit', async e => {
     e.preventDefault();
     const btn = e.target.querySelector('button[type="submit"]');

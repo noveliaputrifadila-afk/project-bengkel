@@ -72,8 +72,9 @@
 }
 
 .adm-profile-ring {
-  width: 72px;
-  height: 72px;
+  position: relative;
+  width: 76px;
+  height: 76px;
   border-radius: 50%;
   padding: 4px;
   border: 2px solid rgba(255, 255, 255, 0.35);
@@ -87,6 +88,7 @@
   width: 100%;
   height: 100%;
   border-radius: 50%;
+  overflow: hidden;
   background: linear-gradient(145deg, #d7e7f2, #9ab8ca);
   color: var(--adm-teal-deep);
   font-family: "Baloo 2", Poppins, sans-serif;
@@ -94,6 +96,127 @@
   font-size: 22px;
   display: grid;
   place-items: center;
+}
+
+.adm-avatar-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.adm-avatar-edit {
+  position: absolute;
+  right: -3px;
+  bottom: -3px;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  border: 2px solid #1d4052;
+  background: #ffffff;
+  color: #1d4052;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  padding: 0;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.25);
+  transition: transform .16s ease, background .16s ease;
+}
+
+.adm-avatar-edit:hover {
+  transform: scale(1.08);
+  background: #e7eff6;
+}
+
+.adm-avatar-edit .icon {
+  width: 13px;
+  height: 13px;
+}
+
+.adm-avatar-card-row {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 14px 16px;
+  margin-bottom: 18px;
+  border-radius: 14px;
+  background: #f4f8fc;
+  border: 1px solid #dbe6ef;
+  flex-wrap: wrap;
+}
+
+.adm-avatar-preview {
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  overflow: hidden;
+  flex-shrink: 0;
+  background: linear-gradient(145deg, #d7e7f2, #9ab8ca);
+  color: var(--adm-teal-deep);
+  border: 2px solid #ffffff;
+  box-shadow: 0 4px 12px rgba(22, 48, 61, 0.14);
+  display: grid;
+  place-items: center;
+  font-family: "Baloo 2", Poppins, sans-serif;
+  font-weight: 800;
+  font-size: 20px;
+}
+
+.adm-avatar-preview img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.adm-avatar-meta {
+  flex: 1;
+  min-width: 180px;
+}
+
+.adm-avatar-meta strong {
+  display: block;
+  font-size: 14px;
+  color: var(--adm-ink);
+}
+
+.adm-avatar-meta small {
+  display: block;
+  font-size: 12px;
+  color: var(--adm-muted);
+  margin-top: 2px;
+}
+
+.adm-avatar-btns {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.adm-cust-cell {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.adm-cust-mini-avatar {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  overflow: hidden;
+  flex-shrink: 0;
+  background: #e1edf6;
+  color: #1d4052;
+  font-weight: 700;
+  font-size: 12px;
+  display: grid;
+  place-items: center;
+  border: 1px solid #cde0ed;
+}
+
+.adm-cust-mini-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
 }
 
 .adm-side-user-info {
@@ -144,6 +267,7 @@
 .adm-shell.is-collapsed .adm-side-profile { padding: 18px 10px; }
 .adm-shell.is-collapsed .adm-profile-ring { width: 46px; height: 46px; }
 .adm-shell.is-collapsed .adm-avatar { font-size: 15px; }
+.adm-shell.is-collapsed .adm-avatar-edit { display: none; }
 .adm-shell.is-collapsed .adm-side-user-info,
 .adm-shell.is-collapsed .adm-brand-pill,
 .adm-shell.is-collapsed .adm-nav-label,

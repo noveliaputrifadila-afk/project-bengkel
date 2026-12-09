@@ -73,8 +73,9 @@
 }
 
 .cst-profile-ring {
-  width: 72px;
-  height: 72px;
+  position: relative;
+  width: 76px;
+  height: 76px;
   border-radius: 50%;
   padding: 4px;
   border: 2px solid rgba(255, 255, 255, 0.35);
@@ -88,6 +89,7 @@
   width: 100%;
   height: 100%;
   border-radius: 50%;
+  overflow: hidden;
   background: linear-gradient(145deg, #d7e7f2, #9ab8ca);
   color: var(--cst-teal-deep);
   font-family: "Baloo 2", Poppins, sans-serif;
@@ -95,6 +97,100 @@
   font-size: 22px;
   display: grid;
   place-items: center;
+}
+
+.cst-avatar-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.cst-avatar-edit {
+  position: absolute;
+  right: -3px;
+  bottom: -3px;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  border: 2px solid #1d4052;
+  background: #ffffff;
+  color: #1d4052;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  padding: 0;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.25);
+  transition: transform .16s ease, background .16s ease;
+}
+
+.cst-avatar-edit:hover {
+  transform: scale(1.08);
+  background: #e7eff6;
+}
+
+.cst-avatar-edit .icon {
+  width: 13px;
+  height: 13px;
+}
+
+.cst-avatar-card-row {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 14px 16px;
+  margin-bottom: 18px;
+  border-radius: 14px;
+  background: #f4f8fc;
+  border: 1px solid #dbe6ef;
+  flex-wrap: wrap;
+}
+
+.cst-avatar-preview {
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  overflow: hidden;
+  flex-shrink: 0;
+  background: linear-gradient(145deg, #d7e7f2, #9ab8ca);
+  color: var(--cst-teal-deep);
+  border: 2px solid #ffffff;
+  box-shadow: 0 4px 12px rgba(22, 48, 61, 0.14);
+  display: grid;
+  place-items: center;
+  font-family: "Baloo 2", Poppins, sans-serif;
+  font-weight: 800;
+  font-size: 20px;
+}
+
+.cst-avatar-preview img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.cst-avatar-meta {
+  flex: 1;
+  min-width: 180px;
+}
+
+.cst-avatar-meta strong {
+  display: block;
+  font-size: 14px;
+  color: var(--cst-ink);
+}
+
+.cst-avatar-meta small {
+  display: block;
+  font-size: 12px;
+  color: var(--cst-muted);
+  margin-top: 2px;
+}
+
+.cst-avatar-btns {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
 }
 
 .cst-side-user-info {
@@ -147,6 +243,7 @@
 .cst-shell.is-collapsed .cst-side-profile { padding: 18px 10px; }
 .cst-shell.is-collapsed .cst-profile-ring { width: 46px; height: 46px; }
 .cst-shell.is-collapsed .cst-avatar { font-size: 15px; }
+.cst-shell.is-collapsed .cst-avatar-edit { display: none; }
 .cst-shell.is-collapsed .cst-side-user-info,
 .cst-shell.is-collapsed .cst-brand-pill,
 .cst-shell.is-collapsed .cst-side-label,
